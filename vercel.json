@@ -1,6 +1,5 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "cleanUrls": true,
-  "alias": ["pitlane-automotores.vercel.app"]
+  "cleanUrls": true
 }
