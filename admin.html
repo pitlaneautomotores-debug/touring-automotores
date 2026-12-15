@@ -1,40 +1,38 @@
 <!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f5f2">
-<title>Acceso · Pitlane</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f5f2"><title>Administración · Pitlane</title>
 <style>
-:root{color-scheme:light;--ink:#171715;--muted:#777771;--line:#e7e7e1;--paper:#f5f5f2;--white:#fff}
-*{box-sizing:border-box}body{margin:0;min-height:100svh;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased;display:grid;place-items:center;padding:28px}
-.shell{width:min(100%,420px)}.brand{text-align:center;margin:0 0 34px}.wordmark{font-size:36px;letter-spacing:-2.2px;font-weight:650}.subbrand{font-size:10px;letter-spacing:2.1px;color:#898982;margin-top:8px}
-.panel{background:var(--white);border:1px solid rgba(20,20,15,.045);border-radius:22px;padding:34px;box-shadow:0 18px 55px rgba(20,20,15,.045)}
-h1{font-size:25px;letter-spacing:-.8px;margin:0 0 8px;font-weight:650}.intro{font-size:14px;line-height:1.5;color:var(--muted);margin:0 0 28px}
-label{display:block;font-size:12px;font-weight:600;color:#55554f;margin:0 0 9px}.field{margin-bottom:19px}input{width:100%;height:49px;border:1px solid var(--line);border-radius:11px;background:#fff;padding:0 14px;font:inherit;font-size:14px;outline:none;transition:border .18s,box-shadow .18s}input:focus{border-color:#aaa99f;box-shadow:0 0 0 3px rgba(30,30,20,.055)}input::placeholder{color:#aaa9a1}
-button{width:100%;height:50px;border:0;border-radius:11px;background:#191917;color:white;font:inherit;font-size:14px;font-weight:600;cursor:pointer;margin-top:5px;transition:opacity .2s,transform .2s}button:hover{opacity:.88}button:active{transform:scale(.99)}
-.notice{display:none;margin-top:17px;padding:13px 14px;border-radius:10px;background:#f5f4f0;color:#68675f;font-size:12px;line-height:1.5}.notice.show{display:block}
-.foot{text-align:center;color:#999990;font-size:10px;letter-spacing:1.5px;margin-top:26px}
-@media(max-width:480px){body{padding:22px}.panel{padding:28px 23px;border-radius:19px}.brand{margin-bottom:28px}.wordmark{font-size:33px}}
-</style>
-</head>
-<body>
-<main class="shell">
-  <header class="brand"><div class="wordmark">pitlane.</div><div class="subbrand">SISTEMA DE GESTIÓN</div></header>
-  <section class="panel" aria-labelledby="title">
-    <h1 id="title">Iniciar sesión</h1>
-    <p class="intro">Accedé a tu espacio privado de administración.</p>
-    <form id="login" novalidate>
-      <div class="field"><label for="email">Correo electrónico</label><input id="email" name="email" type="email" autocomplete="username" placeholder="nombre@pitlane.com.ar" required></div>
-      <div class="field"><label for="password">Contraseña</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required></div>
-      <button type="submit">Ingresar</button>
-      <div class="notice" id="notice" role="status">La pantalla de acceso ya está diseñada. La autenticación segura todavía no está conectada; por eso no se aceptan credenciales ni se habilita el ingreso.</div>
-    </form>
-  </section>
-  <footer class="foot">PITLANE · YERBA BUENA · TUCUMÁN</footer>
-</main>
+:root{color-scheme:light;--ink:#171715;--muted:#777771;--line:#e8e8e2;--paper:#f5f5f2;--white:#fff;--green:#24834b;--amber:#a66b18}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}button,input,select,textarea{font:inherit}.shell{max-width:1180px;margin:auto;padding:28px}.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:34px}.wordmark{font-size:29px;letter-spacing:-1.8px;font-weight:680}.brand small{font-size:10px;letter-spacing:1.7px;color:#85857d}.login-wrap{min-height:calc(100svh - 100px);display:grid;place-items:center}.login-card{width:min(100%,420px);background:white;border:1px solid #eee;border-radius:22px;padding:34px;box-shadow:0 18px 55px #14140f0a}.login-card .brand{display:block;text-align:center;margin:0 0 30px}.login-card .wordmark{font-size:36px}.login-card .brand small{display:block;margin-top:8px}h1{font-size:26px;letter-spacing:-.9px;margin:0 0 8px}.muted{color:var(--muted);font-size:14px;line-height:1.5}.field{margin:18px 0}label{display:block;font-size:12px;font-weight:600;color:#55554f;margin-bottom:8px}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:white;padding:12px 13px;font-size:14px;outline:none}input:focus,select:focus,textarea:focus{border-color:#aaa99f;box-shadow:0 0 0 3px #1717150c}button{border:0;border-radius:10px;background:#191917;color:white;padding:13px 18px;font-size:13px;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.full{width:100%;margin-top:6px}.notice{display:none;padding:12px 14px;background:#f6f4ef;border-radius:10px;color:#6b665d;font-size:12px;margin-top:15px;line-height:1.5}.notice.show{display:block}.app{display:none}.topline{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 28px}.topline h1{font-size:30px}.topline p{margin:6px 0 0}.actions{display:flex;gap:8px;align-items:center}.secondary{background:white;color:#242420;border:1px solid var(--line)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid #ecece6;border-radius:16px;padding:20px}.stat span{font-size:12px;color:var(--muted)}.stat strong{display:block;font-size:28px;letter-spacing:-1px;margin-top:8px}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.section-head h2{font-size:17px;letter-spacing:-.3px;margin:0}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:680px}th,td{text-align:left;padding:14px 12px;border-bottom:1px solid #efefe9;font-size:13px}th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#8a8a82;font-weight:600}td strong{font-weight:600}.status{display:inline-block;border-radius:30px;background:#f1f1ed;padding:5px 9px;font-size:11px;color:#68685f}.status.good{background:#eaf5ed;color:var(--green)}.empty{padding:30px 10px;text-align:center;color:var(--muted);font-size:13px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}.form-grid .field{margin:10px 0}.form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.hidden{display:none!important}.foot{text-align:center;color:#999990;font-size:10px;letter-spacing:1.5px;margin:26px 0 10px}
+@media(max-width:700px){.shell{padding:20px}.topline{align-items:flex-start;flex-direction:column}.actions{width:100%}.actions button{flex:1}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}.form-grid{grid-template-columns:1fr}.panel{padding:16px}.login-card{padding:28px 23px}.brand{margin-bottom:25px}}
+</style></head><body>
+<div class="shell">
+<section id="loginView" class="login-wrap"><div class="login-card"><header class="brand"><div class="wordmark">pitlane.</div><small>SISTEMA DE GESTIÓN</small></header><h1>Iniciar sesión</h1><p class="muted">Accedé a tu espacio privado de administración.</p>
+<form id="loginForm"><div class="field"><label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="username" placeholder="admin@pitlane.com.ar" required></div><div class="field"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required></div><button class="full" id="loginButton">Ingresar</button><div id="loginNotice" class="notice" role="status"></div></form></div></section>
+<section id="appView" class="app"><header class="brand"><div><div class="wordmark">pitlane.</div><small>ADMINISTRACIÓN PRIVADA</small></div><button class="secondary" id="logout">Cerrar sesión</button></header>
+<div class="topline"><div><h1>Expedientes</h1><p class="muted">Controlá cada operación desde el primer contacto.</p></div><div class="actions"><button class="secondary" id="refresh">Actualizar</button><button id="newVehicle">Nuevo expediente</button></div></div>
+<div class="stats"><div class="stat"><span>Expedientes totales</span><strong id="total">—</strong></div><div class="stat"><span>En evaluación / propuesta</span><strong id="active">—</strong></div><div class="stat"><span>Publicados</span><strong id="published">—</strong></div></div>
+<div class="panel"><div class="section-head"><h2>Todos los expedientes</h2><span class="muted" id="countLabel"></span></div><div class="table-wrap"><table><thead><tr><th>Vehículo</th><th>Propietario</th><th>Estado</th><th>Año</th><th>Patente</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="empty">Cargando expedientes…</td></tr></tbody></table></div></div>
+<div id="newPanel" class="panel hidden" style="margin-top:16px"><div class="section-head"><h2>Abrir expediente</h2><button class="secondary" id="closeNew">Cerrar</button></div><p class="muted">El expediente comienza como contacto inicial. El código PL se asigna únicamente después de aprobar la captación.</p><form id="vehicleForm"><div class="form-grid">
+<div class="field"><label>Marca</label><input name="Marca" required placeholder="Ej. Ford"></div><div class="field"><label>Modelo</label><input name="Modelo" required placeholder="Ej. Ranger"></div>
+<div class="field"><label>Versión</label><input name="Versión" placeholder="Versión declarada"></div><div class="field"><label>Año</label><input name="Año" type="number" min="1900" max="2100"></div>
+<div class="field"><label>Propietario / contacto</label><input name="Propietario / contacto" required></div><div class="field"><label>Teléfono</label><input name="Teléfono" type="tel"></div>
+<div class="field"><label>Email</label><input name="Email" type="email"></div><div class="field"><label>Patente</label><input name="Patente"></div>
+<div class="field"><label>Kilometraje</label><input name="Kilometraje" type="number" min="0"></div><div class="field"><label>Color</label><input name="Color"></div>
+<div class="field"><label>Precio pretendido (ARS)</label><input name="Precio pretendido por propietario" type="number" min="0"></div><div class="field"><label>¿Es titular registral?</label><select name="¿Es titular registral?"><option value="">Sin confirmar</option><option>Sí</option><option>No</option></select></div>
+</div><div class="form-actions"><button type="submit" id="saveVehicle">Guardar expediente</button></div><div id="formNotice" class="notice"></div></form></div>
+<footer class="foot">PITLANE · YERBA BUENA · TUCUMÁN</footer></section>
+</div>
 <script>
-document.getElementById('login').addEventListener('submit',function(e){e.preventDefault();document.getElementById('notice').classList.add('show')});
-</script>
-</body>
-</html>
+const $=id=>document.getElementById(id);
+function notice(el,msg){el.textContent=msg;el.classList.add('show')}
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||'No se pudo completar la operación.');return data}
+function showApp(){ $('loginView').classList.add('hidden');$('appView').style.display='block';loadVehicles()}
+function showLogin(){ $('appView').style.display='none';$('loginView').classList.remove('hidden')}
+async function loadVehicles(){ $('rows').innerHTML='<tr><td colspan="5" class="empty">Cargando expedientes…</td></tr>';try{const d=await api('/api/vehicles');const v=d.records||[];$('total').textContent=v.length;$('active').textContent=v.filter(x=>['En evaluación','Propuesta comercial','Inspección pendiente'].includes(x.fields['Estado del proceso'])).length;$('published').textContent=v.filter(x=>x.fields['Estado del proceso']==='Publicado').length;$('countLabel').textContent=v.length+' registros';$('rows').innerHTML=v.length?v.map(x=>{const f=x.fields,vehicle=[f.Marca,f.Modelo,f.Versión].filter(Boolean).join(' ');return '<tr><td><strong>'+esc(vehicle||f.Expediente||'Sin identificar')+'</strong></td><td>'+esc(f['Propietario / contacto']||'—')+'</td><td><span class="status '+(f['Estado del proceso']==='Publicado'?'good':'')+'">'+esc(f['Estado del proceso']||'Sin estado')+'</span></td><td>'+esc(f.Año||'—')+'</td><td>'+esc(f.Patente||'—')+'</td></tr>'}).join(''):'<tr><td colspan="5" class="empty">Todavía no hay expedientes. Podés abrir el primero con “Nuevo expediente”.</td></tr>'}catch(e){$('rows').innerHTML='<tr><td colspan="5" class="empty">'+esc(e.message)+'</td></tr>'}}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginButton').disabled=true;$('loginNotice').classList.remove('show');try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});$('password').value='';showApp()}catch(err){notice($('loginNotice'),err.message)}finally{$('loginButton').disabled=false}});
+$('logout').onclick=async()=>{await api('/api/admin/logout',{method:'POST'}).catch(()=>{});showLogin()};
+$('refresh').onclick=loadVehicles;$('newVehicle').onclick=()=>$('newPanel').classList.remove('hidden');$('closeNew').onclick=()=>$('newPanel').classList.add('hidden');
+$('vehicleForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('saveVehicle');btn.disabled=true;const raw=Object.fromEntries(new FormData(e.target));const fields={};for(const [k,v] of Object.entries(raw)){if(v!==''){fields[k]=['Año','Kilometraje','Precio pretendido por propietario'].includes(k)?Number(v):v}}try{await api('/api/vehicles',{method:'POST',body:JSON.stringify({fields})});e.target.reset();$('newPanel').classList.add('hidden');$('formNotice').classList.remove('show');await loadVehicles()}catch(err){notice($('formNotice'),err.message)}finally{btn.disabled=false}});
+api('/api/admin/session').then(showApp).catch(showLogin);
+</script></body></html>
