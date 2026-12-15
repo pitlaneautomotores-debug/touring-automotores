@@ -201,4 +201,52 @@ $('createForm').onsubmit=async e=>{e.preventDefault();const btn=$('createSave');
 $('login').onsubmit=async e=>{e.preventDefault();try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('password').value})});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo ingresar');$('auth').classList.remove('show');await load()}catch(err){$('loginError').textContent=err.message}};
 $('print').onclick=()=>{if(!current)return;const f=current.fields||{},c=clientFor(current)?.fields||{};const rows=o=>Object.entries(o||{}).filter(x=>x[1]!==''&&x[1]!=null).map(x=>'<tr><th>'+esc(x[0])+'</th><td>'+esc(Array.isArray(x[1])?x[1].join(', '):x[1])+'</td></tr>').join('');const sections=[['Apertura y contacto',f],['Titular',c],['Vehículo',f],['Evaluación',f],['Decisión',{'Estado':status(f),'Código PL':f['Código PL definitivo'],'Resumen':f['Resumen de evaluación']}]];const w=window.open('','_blank');if(!w){notify('Permití ventanas emergentes para imprimir');return}w.document.write('<html><head><title>'+esc(caseName(current))+'</title><style>body{font:12px Arial;margin:30px;color:#222}h1{font-size:24px}h2{font-size:16px;margin-top:25px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:7px;text-align:left}th{width:30%;background:#f5f5f5}</style></head><body><h1>PITLANE · '+esc(caseName(current))+'</h1><p>'+esc(c.Cliente||f['Propietario / contacto']||'')+' · '+esc(f.Expediente||'')+' · '+esc(status(f))+'</p>'+sections.map(s=>'<h2>'+s[0]+'</h2><table>'+rows(s[1])+'</table>').join('')+'<h2>Inspección</h2><table>'+data.inspections.filter(x=>(x.fields?.Vehículo||[]).includes(current.id)).map(x=>rows(x.fields)).join('')+'</table><h2>Documentación</h2><table>'+data.documents.filter(x=>(x.fields?.Vehículo||[]).includes(current.id)).map(x=>rows(x.fields)).join('')+'</table></body></html>');w.document.close();w.print()};
 (async()=>{try{const r=await fetch('/api/session');const s=await r.json();if(!s.authenticated){$('auth').classList.add('show');$('connection').textContent='Acceso requerido'}else await load()}catch(e){$('auth').classList.add('show')}})();
+
+/* Feedback sonoro Pitlane: click corto, suave y discreto */
+let pitlaneAudioContext;
+function pitlaneClickSound(){
+  try{
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass)return;
+    if(!pitlaneAudioContext)pitlaneAudioContext=new AudioContextClass();
+    const ctx=pitlaneAudioContext;
+    if(ctx.state==="suspended")ctx.resume();
+    const t=ctx.currentTime;
+    const bus=ctx.createGain();
+    bus.gain.setValueAtTime(0.0001,t);
+    bus.gain.exponentialRampToValueAtTime(0.075,t+0.009);
+    bus.gain.exponentialRampToValueAtTime(0.0001,t+0.155);
+    bus.connect(ctx.destination);
+    const tone=ctx.createOscillator();
+    const toneGain=ctx.createGain();
+    tone.type="sine";
+    tone.frequency.setValueAtTime(1480,t);
+    tone.frequency.exponentialRampToValueAtTime(920,t+0.12);
+    toneGain.gain.setValueAtTime(0.9,t);
+    toneGain.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
+    tone.connect(toneGain);toneGain.connect(bus);
+    tone.start(t);tone.stop(t+0.16);
+    const overtone=ctx.createOscillator();
+    const overtoneGain=ctx.createGain();
+    overtone.type="sine";
+    overtone.frequency.setValueAtTime(2260,t);
+    overtone.frequency.exponentialRampToValueAtTime(1640,t+0.075);
+    overtoneGain.gain.setValueAtTime(0.17,t);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+    overtone.connect(overtoneGain);overtoneGain.connect(bus);
+    overtone.start(t);overtone.stop(t+0.1);
+  }catch(error){/* El sonido nunca debe interrumpir una acción del panel. */}
+}
+document.addEventListener("pointerdown",event=>{
+  const control=event.target.closest("button,[role='button'],.case,.step");
+  if(!control||control.disabled||control.getAttribute("aria-disabled")==="true")return;
+  pitlaneClickSound();
+},{capture:true});
+document.addEventListener("keydown",event=>{
+  if(event.repeat||(event.key!=="Enter"&&event.key!==" "))return;
+  const control=event.target.closest("button,[role='button'],.case,.step");
+  if(!control||control.disabled||control.getAttribute("aria-disabled")==="true")return;
+  pitlaneClickSound();
+},{capture:true});
+
 </script></body></html>
