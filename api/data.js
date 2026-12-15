@@ -59,7 +59,7 @@ module.exports=async function(req,res){
       if(clientId){const remaining=await airtable(config.id+"?pageSize=100");const stillUsed=(remaining.records||[]).some(r=>(r.fields?.Cliente||[]).includes(clientId));if(!stillUsed)await airtable(TABLES.clients.id+"/"+clientId,{method:"DELETE"})}
       return json(res,200,{deleted:true,relatedRecords:linked.length});
     }
-    const body=typeof req.body==="object"&&req.body?req.body:{};
+
     const fields=cleanFields(table,body.fields);
     if(!Object.keys(fields).length) return json(res,400,{error:"Completá al menos un campo."});
     if(table==="vehicles"){
