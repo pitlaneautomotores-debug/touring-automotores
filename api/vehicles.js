@@ -17,7 +17,12 @@ async function airtable(path, options = {}) {
   });
 
   const data = await response.json();
-  if (!response.ok) { const error = new Error(data.error?.message || "Error de conexión con Airtable."); error.status = response.status; throw error; }
+  if (!response.ok) {
+    const error = new Error(data.error?.message || "Error de conexión con Airtable.");
+    error.status = response.status;
+    error.airtableType = data.error?.type || "unknown";
+    throw error;
+  }
   return data;
 }
 
@@ -71,8 +76,11 @@ module.exports = async function (req, res) {
 
     return json(res, 405, { error: "Método no permitido" });
   } catch (error) {
-    if (error.status === 401) return json(res, 503, { error: "Airtable rechazó la credencial (HTTP 401). La solicitud no se guardó." });
-    if (error.status === 403) return json(res, 503, { error: "Airtable denegó el acceso a la base o tabla (HTTP 403). La solicitud no se guardó." });
+    if (error.status === 401 || error.status === 403) {
+      return json(res, 503, {
+        error: "Airtable respondió HTTP " + error.status + " (" + (error.airtableType || "tipo no informado") + "): " + error.message + ". La solicitud no se guardó."
+      });
+    }
     return json(res, 500, { error: error.message || "Error interno" });
   }
 };
