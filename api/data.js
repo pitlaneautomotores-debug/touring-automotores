@@ -1,13 +1,16 @@
 const { validSession, json } = require("./_lib/auth");
 const BASE = process.env.AIRTABLE_BASE_ID || "appROdNHdlsQ1b7Sh";
 const TABLES = {
-  vehicles:{id:"tblKZwc34RJUuwaDu",fields:["Expediente","Estado del proceso","Código PL definitivo","Fecha de apertura","Responsable Pitlane","Propietario / contacto","DNI / CUIT","Teléfono","Email","¿Es titular registral?","Marca","Modelo","Versión","Año","Patente","Kilometraje","Combustible","Transmisión","Tracción","Color","Precio pretendido por propietario","Modalidad de honorarios","Honorarios Pitlane (%)","Neto pretendido","Precio de publicación propuesto","Condiciones / margen autorizado","Resumen de evaluación","Pendientes principales","Notas internas"]},
-  inspections:{id:"tblpER7INrFAzRmW6",fields:["Registro de inspección","Fecha","Área","Elemento revisado","Estado","Origen del dato","Detalle / observación","Responsable","Vehículo"]},
-  documents:{id:"tblGIQi8LbCoQwQFv",fields:["Documento / consulta","Tipo","Estado","Fecha de solicitud","Fecha de recepción","Vencimiento","Observaciones","Vehículo"]},
+  vehicles:{id:"tblKZwc34RJUuwaDu",fields:["Cliente","Expediente","Estado del proceso","Código PL definitivo","Fecha de apertura","Responsable Pitlane","Propietario / contacto","DNI / CUIT","Teléfono","Email","¿Es titular registral?","Marca","Modelo","Versión","Año","Patente","Kilometraje","Combustible","Transmisión","Tracción","Color","Precio pretendido por propietario","Modalidad de honorarios","Honorarios Pitlane (%)","Neto pretendido","Precio de publicación propuesto","Condiciones / margen autorizado","Resumen de evaluación","Pendientes principales","Notas internas"]},
+  inspections:{id:"tblpER7INrFAzRmW6",fields:["Registro de inspección","Fecha","Área","Elemento revisado","Estado","Origen del dato","Detalle / observación","Foto / evidencia","Responsable","Vehículo"]},
+  documents:{id:"tblGIQi8LbCoQwQFv",fields:["Documento / consulta","Tipo","Estado","Fecha de solicitud","Fecha de recepción","Vencimiento","Archivo","Observaciones","Vehículo"]},
   followup:{id:"tblROCxYnV8SkArrN",fields:["Actividad","Fecha y hora","Tipo","Canal","Resultado / detalle","Próxima acción","Fecha límite","Estado de tarea","Responsable","Vehículo"]},
   leads:{id:"tblJtOaQ7AxvHHw72",fields:["Interesado","Teléfono","Email","Fecha de ingreso","Origen","Estado comercial","Oferta","Forma de pago","Observaciones","Próximo seguimiento","Vehículo"]},
   market:{id:"tblvqJRj7UZJF5KGv",fields:["Referencia","Fuente","URL","Precio publicado","Año","Kilometraje","Fecha de consulta","Comparabilidad / diferencias","Observaciones","Vehículo"]},
-  proposals:{id:"tbl4AjFf3hsyBPUoY",fields:["Propuesta","Fecha","Vehículo","Precio de publicación propuesto","Neto pretendido por propietario","Modalidad de honorarios","Honorarios Pitlane (%)","Vigencia","Condiciones","Estado","Observaciones"]}
+  proposals:{id:"tbl4AjFf3hsyBPUoY",fields:["Propuesta","Fecha","Vehículo","Precio de publicación propuesto","Neto pretendido por propietario","Modalidad de honorarios","Honorarios Pitlane (%)","Vigencia","Condiciones","Estado","Observaciones"]},
+  clients:{id:"tblBVqIzMeaMqJRA6",fields:["Cliente","DNI / CUIT","Teléfono","Email","Domicilio","Localidad","Condición frente al vehículo","Observaciones del cliente","Fecha de alta","Expedientes"]},
+  operations:{id:"tbla5xJdTZHUgTmxG",fields:["Operación","Vehículo","Comprador","Teléfono comprador","Fecha de operación","Precio final de venta","Importe al propietario","Honorarios Pitlane","Gastos asociados","Modalidad de pago","Estado del pago","Documentación de cierre","Observaciones"]},
+  history:{id:"tblgDV0VcwEmbYgtM",fields:["Evento","Vehículo","Fecha y hora","Etapa","Detalle","Responsable"]}
 };
 async function airtable(path, options={}) {
   const token=String(process.env.AIRTABLE_PAT||"").trim().replace(/^["']|["']$/g,"").replace(/^Bearer\s+/i,"").trim();
