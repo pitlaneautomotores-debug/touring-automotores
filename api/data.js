@@ -30,7 +30,7 @@ function cleanFields(table, input) {
 }
 module.exports=async function(req,res){
   if(!validSession(req)) return json(res,401,{error:"Sesión vencida. Volvé a ingresar."});
-  if(!["GET","POST","PATCH"].includes(req.method)) return json(res,405,{error:"Método no permitido"});
+  if(!["GET","POST","PATCH","DELETE"].includes(req.method)) return json(res,405,{error:"Método no permitido"});
   try {
     const table=String(req.query?.table||"");
     if(!TABLES[table]) return json(res,400,{error:"Módulo no válido."});
@@ -43,6 +43,21 @@ module.exports=async function(req,res){
         all=all.concat(page.records||[]);offset=page.offset;
       }while(offset&&all.length<1000);
       return json(res,200,{records:all});
+    }
+    const body=typeof req.body==="object"&&req.body?req.body:{};
+    if(req.method==="DELETE"){
+      if(table!=="vehicles") return json(res,400,{error:"Solo se pueden eliminar carpetas desde este módulo."});
+      const recordId=String(req.query?.recordId||body.recordId||"");
+      if(!/^rec[A-Za-z0-9]{14}$/.test(recordId)) return json(res,400,{error:"Identificador de carpeta inválido."});
+      const vehicle=await airtable(config.id+"/"+recordId);
+      const linkedTables=[["inspections","Vehículo"],["documents","Vehículo"],["followup","Vehículo"],["leads","Vehículo"],["market","Vehículo"],["proposals","Vehículo"],["operations","Vehículo"],["history","Vehículo"]];
+      const linked=[];
+      for(const [key,field] of linkedTables){const child=TABLES[key];let offset;do{const suffix=offset?"?pageSize=100&offset="+encodeURIComponent(offset):"?pageSize=100";const page=await airtable(child.id+suffix);for(const rec of page.records||[]){const vals=rec.fields?.[field]||[];if(Array.isArray(vals)?vals.includes(recordId):vals===recordId)linked.push([child.id,rec.id])}offset=page.offset}while(offset)}
+      for(const [tableId,id] of linked) await airtable(tableId+"/"+id,{method:"DELETE"});
+      await airtable(config.id+"/"+recordId,{method:"DELETE"});
+      const clientId=(vehicle.fields?.Cliente||[])[0];
+      if(clientId){const remaining=await airtable(config.id+"?pageSize=100");const stillUsed=(remaining.records||[]).some(r=>(r.fields?.Cliente||[]).includes(clientId));if(!stillUsed)await airtable(TABLES.clients.id+"/"+clientId,{method:"DELETE"})}
+      return json(res,200,{deleted:true,relatedRecords:linked.length});
     }
     const body=typeof req.body==="object"&&req.body?req.body:{};
     const fields=cleanFields(table,body.fields);
