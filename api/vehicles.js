@@ -71,7 +71,8 @@ module.exports = async function (req, res) {
 
     return json(res, 405, { error: "Método no permitido" });
   } catch (error) {
-    if (error.status === 401 || error.status === 403) return json(res, 503, { error: "La conexión de Pitlane con Airtable no está autorizada. El expediente no se guardó." });
+    if (error.status === 401) return json(res, 503, { error: "Airtable rechazó la credencial (HTTP 401). La solicitud no se guardó." });
+    if (error.status === 403) return json(res, 503, { error: "Airtable denegó el acceso a la base o tabla (HTTP 403). La solicitud no se guardó." });
     return json(res, 500, { error: error.message || "Error interno" });
   }
 };
