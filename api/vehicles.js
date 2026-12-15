@@ -79,11 +79,23 @@ module.exports = async function (req, res) {
 
     return json(res, 405, { error: "Método no permitido" });
   } catch (error) {
+    const configuredToken = String(process.env.AIRTABLE_PAT || "").trim()
+      .replace(/^["']|["']$/g, "").replace(/^Bearer\\s+/i, "").trim();
+    const diagnostic = {
+      tokenConfigured: Boolean(configuredToken),
+      tokenHasPatPrefix: configuredToken.startsWith("pat"),
+      tokenHasSeparator: configuredToken.includes("."),
+      tokenLength: configuredToken.length,
+      authorizationHeaderBuilt: Boolean(configuredToken),
+      targetBase: BASE,
+      targetTable: TABLE
+    };
     if (error.status === 401 || error.status === 403) {
       return json(res, 503, {
-        error: "Airtable respondió HTTP " + error.status + " (" + (error.airtableType || "tipo no informado") + "): " + error.message + ". La solicitud no se guardó."
+        error: "Airtable respondió HTTP " + error.status + " (" + (error.airtableType || "tipo no informado") + "): " + error.message + ". La solicitud no se guardó.",
+        diagnostic
       });
     }
-    return json(res, 500, { error: error.message || "Error interno" });
+    return json(res, 500, { error: error.message || "Error interno", diagnostic });
   }
 };
