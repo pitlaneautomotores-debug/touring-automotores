@@ -4,8 +4,11 @@ const BASE = process.env.AIRTABLE_BASE_ID || "appROdNHdlsQ1b7Sh";
 const TABLE = "tblKZwc34RJUuwaDu";
 
 async function airtable(path, options = {}) {
-  const token = process.env.AIRTABLE_PAT;
-  if (!token) throw new Error("Falta configurar AIRTABLE_PAT en el servidor.");
+  const configuredToken = process.env.AIRTABLE_PAT;
+  if (!configuredToken) throw new Error("Falta configurar AIRTABLE_PAT en el servidor.");
+  // Accept either the raw Airtable PAT or a value pasted with a Bearer prefix/quotes.
+  const token = configuredToken.trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) throw new Error("AIRTABLE_PAT está vacío después de normalizar el formato.");
 
   const response = await fetch("https://api.airtable.com/v0/" + BASE + "/" + TABLE + path, {
     ...options,
