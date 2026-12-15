@@ -90,6 +90,7 @@ module.exports=async function(req,res){
     const result=await airtable(config.id+"/"+recordId,{method:"PATCH",body:JSON.stringify({fields})});
     return json(res,200,{record:result});
   }catch(error){
-    return json(res,error.status===401||error.status===403?503:500,{error:"Airtable: "+error.message});
+    console.error("[PITLANE_API_DATA_ERROR]", error && (error.stack || error.message || String(error)));
+    return json(res,error.status===401||error.status===403?503:500,{error:"Airtable: "+(error.message||"Error interno del servidor")});
   }
 };
