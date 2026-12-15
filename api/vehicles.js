@@ -17,7 +17,7 @@ async function airtable(path, options = {}) {
   });
 
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message || "Error de conexión con Airtable.");
+  if (!response.ok) { const error = new Error(data.error?.message || "Error de conexión con Airtable."); error.status = response.status; throw error; }
   return data;
 }
 
@@ -71,6 +71,7 @@ module.exports = async function (req, res) {
 
     return json(res, 405, { error: "Método no permitido" });
   } catch (error) {
+    if (error.status === 401 || error.status === 403) return json(res, 503, { error: "La conexión de Pitlane con Airtable no está autorizada. El expediente no se guardó." });
     return json(res, 500, { error: error.message || "Error interno" });
   }
 };
