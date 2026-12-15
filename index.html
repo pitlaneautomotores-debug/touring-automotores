@@ -111,13 +111,19 @@ body.drawer-open{overflow:hidden}
 .menu-button span{display:block;width:15px;height:1.5px;border-radius:2px;background:#e8e8e1}
 @media(max-width:650px){.main{padding:16px 14px 45px}.top{margin-bottom:25px}.top-left{gap:10px}.menu-button{width:36px;height:36px}.rail{padding:18px 15px}.case-list{max-height:calc(100dvh - 190px)}}
 
-/* Gestos de carpetas: fijar y eliminar */
-.case{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .16s ease,background .16s ease}
+/* Gestos visuales de carpetas */
+.case{position:relative;isolation:isolate;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:border-color .18s,background .18s}
+.case-track{position:relative;z-index:2;display:flex;align-items:flex-start;gap:11px;width:100%;padding:0;background:#1d201c;transition:transform .22s cubic-bezier(.2,.75,.25,1);will-change:transform}
+.case-action{position:absolute;z-index:1;inset:0 auto 0 0;width:88px;display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column;background:#d8d8d1;color:#171916;font-size:9px;font-weight:750;letter-spacing:.6px;opacity:0;transition:opacity .15s}
+.case-action svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.case-action.delete{inset:0 0 0 auto;background:#a83f38;color:#fff}
+.case.drag-left .case-action.delete,.case.drag-right .case-action.pin{opacity:1}
+.case.drag-left .case-track{transform:translateX(-88px)}
+.case.drag-right .case-track{transform:translateX(88px)}
 .case.pinned{border-color:#766947;background:#242319}
-.case.pinned:after{content:'FIJADA';position:absolute;right:10px;top:9px;font-size:8px;letter-spacing:.8px;color:#d5bd83}
-.case.swiping-left{transform:translateX(-14px);background:#3a2422;border-color:#70413c}
-.case.swiping-right{transform:translateX(14px);background:#293528;border-color:#536c4f}
+.case.pinned .case-track{background:#242319}
 .case-gesture-hint{padding:0 3px 10px;color:#858980;font-size:9px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){.case-track,.case-action{transition:none}}
 </style>
 </head>
 <body>
@@ -170,7 +176,48 @@ async function load(){ $('connection').textContent='Actualizando…';try{const [
 function statusDotClass(f){const s=status(f).toLowerCase();if(s.includes('no captado')||s.includes('rechaz')||s.includes('vendido')||s.includes('cancel'))return 'red';if(s.includes('aprobada')||s.includes('disponible')||s.includes('finaliz'))return 'green';return 'yellow'}
 function closeDrawer(){$('drawer').classList.remove('open');$('drawerBackdrop').classList.remove('show');document.body.classList.remove('drawer-open')}
 function openDrawer(){$('drawer').classList.add('open');$('drawerBackdrop').classList.add('show');document.body.classList.add('drawer-open');setTimeout(()=>$('caseSearch')?.focus(),180)}
-function renderList(){const q=($('caseSearch')?.value||'').toLowerCase();const rows=data.vehicles.filter(v=>{const c=clientFor(v)?.fields||{};return [caseName(v),c.Cliente,v.fields?.['Propietario / contacto'],v.fields?.Patente,v.fields?.Expediente,status(v.fields)].join(' ').toLowerCase().includes(q)}).sort((a,b)=>{const ap=pinnedCases.includes(a.id),bp=pinnedCases.includes(b.id);if(ap!==bp)return ap?-1:1;return String(b.fields?.['Fecha de apertura']||'').localeCompare(String(a.fields?.['Fecha de apertura']||''))});$('caseCount').textContent=rows.length;$('caseList').innerHTML=rows.length?rows.map(v=>{const owner=clientFor(v)?.fields?.Cliente||v.fields?.['Propietario / contacto']||'Titular pendiente';const pin=pinnedCases.includes(v.id);return '<button class="case '+(current?.id===v.id?'active ':'')+(pin?'pinned':'')+'" data-id="'+v.id+'"><span class="case-dot '+statusDotClass(v.fields)+'"></span><span class="case-copy"><strong>'+esc(owner)+'</strong><small>'+esc(caseName(v))+' · '+esc(v.fields?.Patente||'Sin dominio')+'</small><em>'+esc(status(v.fields))+'</em></span></button>'}).join(''):'<div class="case-empty"><b>No hay carpetas guardadas</b><span>Las nuevas captaciones van a aparecer acá.</span></div>';document.querySelectorAll('#caseList [data-id]').forEach(b=>{b.onclick=()=>{if(Date.now()<(b._suppressClickUntil||0))return;openCase(b.dataset.id);closeDrawer()};let startX=0,startY=0,tracking=false;b.addEventListener('pointerdown',e=>{startX=e.clientX;startY=e.clientY;tracking=true});b.addEventListener('pointerup',async e=>{if(!tracking)return;tracking=false;const dx=e.clientX-startX,dy=e.clientY-startY;if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.25)return;b._suppressClickUntil=Date.now()+700;if(dx>0){const id=b.dataset.id;pinnedCases=pinnedCases.includes(id)?pinnedCases.filter(x=>x!==id):[id,...pinnedCases];savePins();renderList();notify(pinnedCases.includes(id)?'Carpeta fijada arriba':'Carpeta desanclada')}else{const v=data.vehicles.find(x=>x.id===b.dataset.id);const c=clientFor(v)?.fields||{};const label=[c.Cliente||v.fields?.['Propietario / contacto'],caseName(v)].filter(Boolean).join(' · ');if(!confirm('¿Eliminar definitivamente esta carpeta?\n\n'+label+'\n\nTambién se eliminarán sus inspecciones, documentos, historial y seguimientos asociados.'))return;try{await request('vehicles','DELETE',{},v.id);if(current?.id===v.id)showHome();pinnedCases=pinnedCases.filter(x=>x!==v.id);savePins();await load();notify('Carpeta eliminada')}catch(err){notify(err.message||'No se pudo eliminar la carpeta')}}});b.addEventListener('pointercancel',()=>{tracking=false})})}
+function renderList(){
+const q=($('caseSearch')?.value||'').toLowerCase();
+const rows=data.vehicles.filter(v=>{const c=clientFor(v)?.fields||{};return [caseName(v),c.Cliente,v.fields?.['Propietario / contacto'],v.fields?.Patente,v.fields?.Expediente,status(v.fields)].join(' ').toLowerCase().includes(q)}).sort((a,b)=>{const ap=pinnedCases.includes(a.id),bp=pinnedCases.includes(b.id);if(ap!==bp)return ap?-1:1;return String(b.fields?.['Fecha de apertura']||'').localeCompare(String(a.fields?.['Fecha de apertura']||''))});
+$('caseCount').textContent=rows.length;
+$('caseList').innerHTML=rows.length?rows.map(v=>{
+const owner=clientFor(v)?.fields?.Cliente||v.fields?.['Propietario / contacto']||'Titular pendiente';
+const pin=pinnedCases.includes(v.id);
+return '<button class="case '+(current?.id===v.id?'active ':'')+(pin?'pinned':'')+'" data-id="'+v.id+'"><span class="case-action pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4h8l-1 6 3 3v2H6v-2l3-3-1-6Z"/><path d="M12 15v6"/></svg><span>'+ (pin?'DESFIJAR':'FIJAR') +'</span></span><span class="case-action delete" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 4v5m6-5v5"/></svg><span>ELIMINAR</span></span><span class="case-track"><span class="case-dot '+statusDotClass(v.fields)+'"></span><span class="case-copy"><strong>'+esc(owner)+'</strong><small>'+esc(caseName(v))+' · '+esc(v.fields?.Patente||'Sin dominio')+'</small><em>'+esc(status(v.fields))+'</em></span></span></button>'
+}).join(''):'<div class="case-empty"><b>No hay carpetas guardadas</b><span>Las nuevas captaciones van a aparecer acá.</span></div>';
+document.querySelectorAll('#caseList [data-id]').forEach(b=>{
+b.onclick=()=>{if(Date.now()<(b._suppressClickUntil||0))return;openCase(b.dataset.id);closeDrawer()};
+let startX=0,startY=0,lastX=0,tracking=false,dragging=false;
+b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;startX=e.clientX;startY=e.clientY;lastX=0;tracking=true;dragging=false;b.classList.add('dragging')});
+b.addEventListener('pointermove',e=>{
+if(!tracking)return;
+const dx=e.clientX-startX,dy=e.clientY-startY;
+if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)*1.15)return;
+dragging=true;lastX=Math.max(-112,Math.min(112,dx));
+b.classList.toggle('drag-left',lastX<0);b.classList.toggle('drag-right',lastX>0);
+const track=b.querySelector('.case-track');if(track)track.style.transform='translateX('+lastX+'px)';
+});
+const reset=()=>{tracking=false;b.classList.remove('dragging','drag-left','drag-right');const track=b.querySelector('.case-track');if(track)track.style.transform=''};
+b.addEventListener('pointerup',async e=>{
+if(!tracking)return;
+const dx=e.clientX-startX,dy=e.clientY-startY;
+const valid=dragging&&Math.abs(dx)>=62&&Math.abs(dx)>Math.abs(dy)*1.15;
+reset();
+if(!valid)return;
+b._suppressClickUntil=Date.now()+850;
+if(dx>0){
+const id=b.dataset.id,wasPinned=pinnedCases.includes(id);
+pinnedCases=wasPinned?pinnedCases.filter(x=>x!==id):[id,...pinnedCases];savePins();renderList();notify(wasPinned?'Carpeta desanclada':'Carpeta fijada arriba');
+}else{
+const v=data.vehicles.find(x=>x.id===b.dataset.id);if(!v)return;
+const c=clientFor(v)?.fields||{},label=[c.Cliente||v.fields?.['Propietario / contacto'],caseName(v)].filter(Boolean).join(' · ');
+if(!confirm('¿Eliminar definitivamente esta carpeta?\n\n'+label+'\n\nTambién se eliminarán sus inspecciones, documentos, historial y seguimientos asociados.'))return;
+try{await request('vehicles','DELETE',{},v.id);if(current?.id===v.id)showHome();pinnedCases=pinnedCases.filter(x=>x!==v.id);savePins();await load();notify('Carpeta eliminada')}catch(err){notify(err.message||'No se pudo eliminar la carpeta')}
+}
+});
+b.addEventListener('pointercancel',reset);
+});
+}
 function openCase(id){current=data.vehicles.find(v=>v.id===id);if(!current)return;activeStage=0;$('home').classList.add('hidden');$('detail').classList.remove('hidden');renderList();renderDetail()}
 function showHome(){current=null;$('detail').classList.add('hidden');$('home').classList.remove('hidden');renderList()}
 function renderDetail(){if(!current)return;const f=current.fields||{},c=clientFor(current)?.fields||{};$('caseCode').textContent=f.Expediente||'CARPETA DE CAPTACIÓN';$('caseTitle').textContent=caseName(current);$('caseMeta').textContent=[c.Cliente||f['Propietario / contacto'],f.Patente,f['Código PL definitivo'],status(f)].filter(Boolean).join(' · ');$('progress').innerHTML=stages.map((s,i)=>'<button class="step '+(i===activeStage?'active':'')+(i<activeStage?' done':'')+'" data-step="'+i+'"><span class="step-number">'+(i<activeStage?'✓':String(i+1).padStart(2,'0'))+'</span><span><b>'+s.title+'</b><small>'+(i<activeStage?'Completado':i===activeStage?'Estás acá':'Pendiente')+'</small></span></button>').join('');document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{activeStage=Number(b.dataset.step);renderDetail()});renderStage()}
@@ -202,51 +249,42 @@ $('login').onsubmit=async e=>{e.preventDefault();try{const r=await fetch('/api/l
 $('print').onclick=()=>{if(!current)return;const f=current.fields||{},c=clientFor(current)?.fields||{};const rows=o=>Object.entries(o||{}).filter(x=>x[1]!==''&&x[1]!=null).map(x=>'<tr><th>'+esc(x[0])+'</th><td>'+esc(Array.isArray(x[1])?x[1].join(', '):x[1])+'</td></tr>').join('');const sections=[['Apertura y contacto',f],['Titular',c],['Vehículo',f],['Evaluación',f],['Decisión',{'Estado':status(f),'Código PL':f['Código PL definitivo'],'Resumen':f['Resumen de evaluación']}]];const w=window.open('','_blank');if(!w){notify('Permití ventanas emergentes para imprimir');return}w.document.write('<html><head><title>'+esc(caseName(current))+'</title><style>body{font:12px Arial;margin:30px;color:#222}h1{font-size:24px}h2{font-size:16px;margin-top:25px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:7px;text-align:left}th{width:30%;background:#f5f5f5}</style></head><body><h1>PITLANE · '+esc(caseName(current))+'</h1><p>'+esc(c.Cliente||f['Propietario / contacto']||'')+' · '+esc(f.Expediente||'')+' · '+esc(status(f))+'</p>'+sections.map(s=>'<h2>'+s[0]+'</h2><table>'+rows(s[1])+'</table>').join('')+'<h2>Inspección</h2><table>'+data.inspections.filter(x=>(x.fields?.Vehículo||[]).includes(current.id)).map(x=>rows(x.fields)).join('')+'</table><h2>Documentación</h2><table>'+data.documents.filter(x=>(x.fields?.Vehículo||[]).includes(current.id)).map(x=>rows(x.fields)).join('')+'</table></body></html>');w.document.close();w.print()};
 (async()=>{try{const r=await fetch('/api/session');const s=await r.json();if(!s.authenticated){$('auth').classList.add('show');$('connection').textContent='Acceso requerido'}else await load()}catch(e){$('auth').classList.add('show')}})();
 
-/* Feedback sonoro Pitlane: click corto, suave y discreto */
-let pitlaneAudioContext;
-function pitlaneClickSound(){
-  try{
-    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    if(!AudioContextClass)return;
-    if(!pitlaneAudioContext)pitlaneAudioContext=new AudioContextClass();
-    const ctx=pitlaneAudioContext;
-    if(ctx.state==="suspended")ctx.resume();
-    const t=ctx.currentTime;
-    const bus=ctx.createGain();
-    bus.gain.setValueAtTime(0.0001,t);
-    bus.gain.exponentialRampToValueAtTime(0.075,t+0.009);
-    bus.gain.exponentialRampToValueAtTime(0.0001,t+0.155);
-    bus.connect(ctx.destination);
-    const tone=ctx.createOscillator();
-    const toneGain=ctx.createGain();
-    tone.type="sine";
-    tone.frequency.setValueAtTime(1480,t);
-    tone.frequency.exponentialRampToValueAtTime(920,t+0.12);
-    toneGain.gain.setValueAtTime(0.9,t);
-    toneGain.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
-    tone.connect(toneGain);toneGain.connect(bus);
-    tone.start(t);tone.stop(t+0.16);
-    const overtone=ctx.createOscillator();
-    const overtoneGain=ctx.createGain();
-    overtone.type="sine";
-    overtone.frequency.setValueAtTime(2260,t);
-    overtone.frequency.exponentialRampToValueAtTime(1640,t+0.075);
-    overtoneGain.gain.setValueAtTime(0.17,t);
-    overtoneGain.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
-    overtone.connect(overtoneGain);overtoneGain.connect(bus);
-    overtone.start(t);overtone.stop(t+0.1);
-  }catch(error){/* El sonido nunca debe interrumpir una acción del panel. */}
+/* Feedback sonoro Pitlane: desbloqueo explícito compatible con Safari/iOS */
+let pitlaneAudioContext=null;
+let pitlaneAudioReady=false;
+async function pitlaneUnlockAudio(){
+try{
+const AC=window.AudioContext||window.webkitAudioContext;
+if(!AC)return null;
+if(!pitlaneAudioContext)pitlaneAudioContext=new AC({latencyHint:"interactive"});
+if(pitlaneAudioContext.state!=="running")await pitlaneAudioContext.resume();
+pitlaneAudioReady=pitlaneAudioContext.state==="running";
+return pitlaneAudioReady?pitlaneAudioContext:null;
+}catch(error){return null}
 }
-document.addEventListener("pointerdown",event=>{
-  const control=event.target.closest("button,[role='button'],.case,.step");
-  if(!control||control.disabled||control.getAttribute("aria-disabled")==="true")return;
-  pitlaneClickSound();
+async function pitlaneClickSound(){
+const ctx=await pitlaneUnlockAudio();if(!ctx)return;
+try{
+const t=ctx.currentTime;
+const master=ctx.createGain();master.gain.setValueAtTime(0.0001,t);master.gain.exponentialRampToValueAtTime(0.22,t+0.006);master.gain.exponentialRampToValueAtTime(0.0001,t+0.14);master.connect(ctx.destination);
+[[1320,880,0.8,0.13],[1980,1480,0.12,0.075]].forEach(([from,to,volume,duration])=>{
+const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(from,t);osc.frequency.exponentialRampToValueAtTime(to,t+duration*.8);gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(0.0001,t+duration);osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+duration+.005);
+});
+}catch(error){}
+}
+let pitlaneLastSoundAt=0;
+document.addEventListener("pointerup",event=>{
+const control=event.target.closest("button,[role='button'],.case,.step");
+if(!control||control.disabled||control.getAttribute("aria-disabled")==="true")return;
+if(Date.now()-pitlaneLastSoundAt<90)return;
+pitlaneLastSoundAt=Date.now();pitlaneClickSound();
 },{capture:true});
 document.addEventListener("keydown",event=>{
-  if(event.repeat||(event.key!=="Enter"&&event.key!==" "))return;
-  const control=event.target.closest("button,[role='button'],.case,.step");
-  if(!control||control.disabled||control.getAttribute("aria-disabled")==="true")return;
-  pitlaneClickSound();
+if(event.repeat||(event.key!=="Enter"&&event.key!==" "))return;
+const control=event.target.closest("button,[role='button'],.case,.step");
+if(!control||control.disabled||control.getAttribute("aria-disabled")==="true")return;
+pitlaneClickSound();
 },{capture:true});
-
+/* Safari puede suspender el audio al volver desde segundo plano. */
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&pitlaneAudioContext&&pitlaneAudioContext.state!=="running")pitlaneAudioContext.resume().catch(()=>{})});
 </script></body></html>
