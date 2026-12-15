@@ -18,7 +18,7 @@ module.exports=async function(req,res){
     }
     if(req.method==="POST"){
       const b=typeof req.body==="object"&&req.body?req.body:{};
-      const fields={ "Estado del proceso":"En evaluación" };
+      const fields={ "Estado del proceso":"En evaluación", "Expediente":String(b.expediente||"").trim() };
       const map={brand:"Marca",model:"Modelo",version:"Versión",year:"Año",km:"Kilometraje",color:"Color"};
       for(const [key,label] of Object.entries(map)){
         const value=b[key];
@@ -26,7 +26,7 @@ module.exports=async function(req,res){
           fields[label]=["year","km"].includes(key)?Number(value):String(value).trim();
         }
       }
-      if(!fields["Marca"]||!fields["Modelo"]) return json(res,400,{error:"Marca y modelo son obligatorios."});
+      if(!fields["Expediente"]) return json(res,400,{error:"El código de expediente es obligatorio."});\n      if(!fields["Marca"]||!fields["Modelo"]) return json(res,400,{error:"Marca y modelo son obligatorios."});
       if(fields["Año"]!==undefined && (!Number.isInteger(fields["Año"])||fields["Año"]<1900||fields["Año"]>new Date().getFullYear()+1)) return json(res,400,{error:"Año inválido."});
       if(fields["Kilometraje"]!==undefined && (!Number.isFinite(fields["Kilometraje"])||fields["Kilometraje"]<0)) return json(res,400,{error:"Kilometraje inválido."});
       const created=await airtable("",{method:"POST",body:JSON.stringify({records:[{fields}]})});
