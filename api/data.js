@@ -10,7 +10,7 @@ const TABLES = {
   proposals:{id:"tbl4AjFf3hsyBPUoY",fields:["Propuesta","Fecha","Vehículo","Precio de publicación propuesto","Neto pretendido por propietario","Comisión propuesta","Vigencia","Condiciones","Estado","Observaciones"]}
 };
 async function airtable(path, options={}) {
-  const token=String(process.env.AIRTABLE_PAT||"").trim().replace(/^["']|["']$/g,"").replace(/^Bearer\\s+/i,"").trim();
+  const token=String(process.env.AIRTABLE_PAT||"").trim().replace(/^["']|["']$/g,"").replace(/^Bearer\s+/i,"").trim();
   if(!token) throw new Error("Falta AIRTABLE_PAT en Vercel.");
   const response=await fetch("https://api.airtable.com/v0/"+BASE+"/"+path,{...options,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})}});
   const data=await response.json();
