@@ -90,12 +90,16 @@ module.exports = async function (req, res) {
       targetBase: BASE,
       targetTable: TABLE
     };
+    const safeDiagnostic = "Diagnóstico seguro: AIRTABLE_PAT=" + (diagnostic.tokenConfigured ? "presente" : "ausente")
+      + "; prefijo PAT=" + (diagnostic.tokenHasPatPrefix ? "sí" : "no")
+      + "; separador=" + (diagnostic.tokenHasSeparator ? "sí" : "no")
+      + "; longitud=" + diagnostic.tokenLength
+      + "; base=" + diagnostic.targetBase + "; tabla=" + diagnostic.targetTable + ".";
     if (error.status === 401 || error.status === 403) {
       return json(res, 503, {
-        error: "Airtable respondió HTTP " + error.status + " (" + (error.airtableType || "tipo no informado") + "): " + error.message + ". La solicitud no se guardó.",
-        diagnostic
+        error: "Airtable respondió HTTP " + error.status + " (" + (error.airtableType || "tipo no informado") + "): " + error.message + ". La solicitud no se guardó. " + safeDiagnostic
       });
     }
-    return json(res, 500, { error: error.message || "Error interno", diagnostic });
+    return json(res, 500, { error: (error.message || "Error interno") + " " + safeDiagnostic });
   }
 };
