@@ -4,8 +4,24 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/workspace",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/workspace/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/captacion",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/captacion.html",
+      "destination": "/index.html"
+    },
+    {
       "source": "/inbox",
-      "destination": "/inbox.html"
+      "destination": "/index.html"
     }
   ]
 }
