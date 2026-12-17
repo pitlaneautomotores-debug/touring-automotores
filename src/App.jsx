@@ -19,6 +19,17 @@ const nav = [
   { id: "operations", label: "Operación", icon: Activity, group: "management" },
   { id: "capture", label: "Captación", icon: Plus, group: "management" },
 ];
+function routeFromPath(pathname) {
+  const path = String(pathname || "/").replace(/\\/+$/, "") || "/";
+  if (path === "/captacion" || path === "/captacion.html") return "capture";
+  if (path === "/inbox") return "inbox";
+  const match = path.match(/^\\/workspace\\/([^/]+)$/);
+  const section = match?.[1];
+  return nav.some(item => item.id === section) ? section : "home";
+}
+function pathForRoute(id) {
+  return id === "home" ? "/workspace" : "/workspace/" + id;
+}
 const emptyData = { vehicles: [], inspections: [], documents: [], followup: [], leads: [], market: [], clients: [], operations: [], history: [] };
 const statusOptions = ["Contacto inicial","Inspección pendiente","En evaluación","Propuesta comercial","Pendiente de firma","Captación aprobada","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","No captado","Pausado"];
 const money = n => n == null || n === "" ? "—" : new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
@@ -79,7 +90,7 @@ function Select({label,value,onChange,options,wide=false}) {
   return <Field label={label} wide={wide}><select value={value??""} onChange={e=>onChange(e.target.value)}><option value="">Seleccionar…</option>{options.map(o=><option key={o} value={o}>{o}</option>)}</select></Field>;
 }
 function App() {
-  const [active,setActive]=useState("home");
+  const [active,setActive]=useState(()=>routeFromPath(window.location.pathname));
   const [menuOpen,setMenuOpen]=useState(false);
   const [authenticated,setAuthenticated]=useState(false);
   const [checking,setChecking]=useState(true);
@@ -109,6 +120,7 @@ function App() {
 
 
   useEffect(()=>{let live=true;fetch("/api/session",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(live)setAuthenticated(Boolean(d.authenticated));}).catch(()=>{if(live)setAuthError("No se pudo comprobar la sesión.");}).finally(()=>{if(live)setChecking(false);});return()=>{live=false;};},[]);
+  useEffect(()=>{const syncRoute=()=>{setActive(routeFromPath(window.location.pathname));setMenuOpen(false);setSelected(null);setModal(null);};window.addEventListener("popstate",syncRoute);return()=>window.removeEventListener("popstate",syncRoute);},[]);
   useEffect(()=>{if(authenticated)refresh();},[authenticated]);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem("pitlane-theme",theme);}catch{}},[theme]);
   useEffect(()=>{const onKeyDown=e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.querySelector(".global-search input")?.focus();}if(e.key==="Escape")setGlobalSearch("");};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
@@ -192,7 +204,7 @@ function App() {
   if(checking)return <div className="auth-screen"><div className="auth-card"><div className="brand-lockup"><span className="brand-mark">P</span><b>PITLANE</b></div><div className="loading-line"><span/> Preparando el espacio de trabajo</div></div></div>;
   if(!authenticated)return <div className="auth-screen"><form className="auth-card" onSubmit={signIn}><div className="brand-lockup"><span className="brand-mark">P</span><b>PITLANE</b></div><div className="eyebrow">OPERATIONS · PRIVATE ACCESS</div><h1>Acceso al workspace</h1><p>Una sesión para expedientes, stock, valores y operación.</p><Field label="Contraseña de acceso"><input type="password" autoComplete="current-password" autoFocus value={password} onChange={e=>setPassword(e.target.value)} placeholder="Ingresar contraseña" required/></Field>{authError&&<div className="inline-error">{authError}</div>}<button className="button primary full" disabled={busy}>{busy?"Ingresando…":"Entrar al workspace"}<ArrowRight size={16}/></button><div className="auth-foot"><LockKeyhole size={13}/> Acceso privado · sesión unificada</div></form></div>;
 
-  const go=id=>{setActive(id);setMenuOpen(false);setQuery("");setFilter("Todos");setSelected(null);setModal(null);};
+  const go=id=>{const nextPath=pathForRoute(id);if(window.location.pathname!==nextPath)window.history.pushState({section:id},"",nextPath);setActive(id);setMenuOpen(false);setQuery("");setFilter("Todos");setSelected(null);setModal(null);};
   const pageAction=(label,fn,icon=Plus)=>{const Icon=icon;return <button className="button primary" onClick={fn}><Icon size={16}/>{label}</button>;};
   const openVehicle=(r)=>setSelected(r);
   const renderHome=()=> <section className="page">
@@ -268,7 +280,7 @@ function App() {
 
   const renderCapture=()=> <CaptureWizard onSave={async fields=>{const ok=await save("vehicles",fields);if(ok){localStorage.removeItem("pitlane-capture-draft-v2");go("cases");}}} saving={saving}/>;
 
-  const renderInbox=()=> <section className="inbox-page"><div className="inbox-header"><div><span className="eyebrow">CANALES CONECTADOS</span><h1>Inbox</h1><p>WhatsApp · Instagram · Messenger · Web</p></div><a className="button secondary" href="/inbox" target="_blank" rel="noreferrer">Abrir aparte <ArrowUpRight size={14}/></a></div><iframe src="/inbox" title="Inbox multicanal" /></section>;
+  const renderInbox=()=> <section className="inbox-page"><div className="inbox-header"><div><span className="eyebrow">CANALES CONECTADOS</span><h1>Inbox</h1><p>WhatsApp · Instagram · Messenger · Web</p></div><a className="button secondary" href="/workspace/inbox" target="_blank" rel="noreferrer">Abrir en otra ventana <ArrowUpRight size={14}/></a></div><iframe src="/inbox.html?embedded=1" title="Inbox multicanal" /></section>;
 
   return <div className="workspace" data-theme={theme}>
     {menuOpen&&<button className="mobile-scrim" onClick={()=>setMenuOpen(false)} aria-label="Cerrar menú"/>}
