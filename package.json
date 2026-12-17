@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build && cp workspace.html captacion.html dist/",
+    "build": "vite build && cp workspace.html captacion.html inbox.html dist/",
     "preview": "vite preview"
   },
   "dependencies": {
