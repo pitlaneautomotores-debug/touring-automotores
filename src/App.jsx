@@ -280,7 +280,7 @@ function App() {
 
   const renderCapture=()=> <CaptureWizard onSave={async fields=>{const ok=await save("vehicles",fields);if(ok){localStorage.removeItem("pitlane-capture-draft-v2");go("cases");}}} saving={saving}/>;
 
-  const renderInbox=()=> <section className="inbox-page"><div className="inbox-header"><div><span className="eyebrow">CANALES CONECTADOS</span><h1>Inbox</h1><p>WhatsApp · Instagram · Messenger · Web</p></div><a className="button secondary" href="/workspace/inbox" target="_blank" rel="noreferrer">Abrir en otra ventana <ArrowUpRight size={14}/></a></div><iframe src="/inbox.html?embedded=1" title="Inbox multicanal" /></section>;
+  const renderInbox=()=> <section className="inbox-page"><div className="inbox-header"><div><span className="eyebrow">CANALES CONECTADOS</span><h1>Inbox</h1><p>WhatsApp · Instagram · Messenger · Web</p></div><a className="button secondary" href="/workspace/inbox" target="_blank" rel="noreferrer">Abrir en otra ventana <ArrowUpRight size={14}/></a></div><iframe src="/inbox-embedded?embedded=1" title="Inbox multicanal" /></section>;
 
   return <div className="workspace" data-theme={theme}>
     {menuOpen&&<button className="mobile-scrim" onClick={()=>setMenuOpen(false)} aria-label="Cerrar menú"/>}
