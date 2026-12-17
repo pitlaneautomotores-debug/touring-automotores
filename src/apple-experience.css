@@ -337,3 +337,75 @@ td{padding:17px 19px;font-size:11px}
 }
 .workspace[data-theme="light"] .dossier-auto-status.is-pending{color:#718092;background:rgba(35,53,75,.04)}
 .workspace[data-theme="light"] .dossier-auto-status.is-received{color:#267b4a;background:rgba(72,168,111,.09)}
+
+
+/* PITLANE / compact monochrome operating system */
+:root{
+ --pl-blue:#c4c9d0;--pl-blue-strong:#aeb5bf;
+ --pl-line:rgba(255,255,255,.075);
+}
+.sidebar{
+ width:214px!important;padding:15px 10px 10px!important;
+ background:rgba(12,14,17,.88)!important;
+ border-right:1px solid rgba(255,255,255,.075)!important;
+ box-shadow:none!important;
+}
+.main-area{margin-left:214px!important}
+.sidebar-brand{height:32px!important;margin-bottom:15px!important;padding:0 7px!important;gap:9px!important}
+.brand-mark{width:25px!important;height:25px!important;border-radius:8px!important;background:#e6e8eb!important;color:#111318!important;box-shadow:none!important;font-size:14px!important}
+.brand-name{font-size:11px!important;letter-spacing:2.5px!important}
+.workspace-badge{padding:8px!important;border-radius:10px!important;margin-bottom:18px!important;gap:8px!important;background:rgba(255,255,255,.035)!important}
+.workspace-avatar{width:26px!important;height:26px!important;border-radius:8px!important;background:#25282e!important;color:#e1e4e8!important;font-size:9px!important}
+.workspace-badge b,.profile-chip b{font-size:10px!important}
+.workspace-badge small,.profile-chip small{font-size:9px!important}
+.nav-section{gap:2px!important;margin-bottom:15px!important}
+.nav-section>span{font-size:8px!important;letter-spacing:1.25px!important;padding:0 8px!important;margin-bottom:4px!important;color:#737982!important}
+.nav-button{height:33px!important;min-height:33px!important;border-radius:7px!important;padding:0 9px!important;gap:9px!important;font-size:10px!important;font-weight:520!important;color:#aeb3bb!important;background:transparent!important;box-shadow:none!important}
+.nav-button svg{width:15px!important;height:15px!important;stroke-width:1.65!important;color:#aeb3bb!important}
+.nav-button:hover{background:rgba(255,255,255,.055)!important;color:#f2f3f5!important}
+.nav-button.active{background:rgba(255,255,255,.085)!important;color:#f4f5f6!important;box-shadow:inset 2px 0 #e3e5e8!important}
+.nav-button.active svg{color:#f0f1f3!important}
+.nav-inbox svg,.nav-stock svg,.nav-values svg,.nav-cases svg,.nav-operations svg,.nav-capture svg{color:#aeb3bb!important}
+.nav-dot{width:5px!important;height:5px!important;background:#c9cdd2!important;box-shadow:none!important}
+.sidebar-bottom .system-state{padding:8px!important;margin-bottom:6px!important;border-radius:8px!important;background:rgba(255,255,255,.035)!important;border-color:rgba(255,255,255,.07)!important}
+.sidebar-bottom .system-state b{font-size:9px!important}
+.sidebar-bottom .system-state small{font-size:8px!important}
+.sidebar-bottom .state-light{width:6px!important;height:6px!important;box-shadow:none!important;background:#bfc4ca!important}
+.sidebar-bottom .logout{height:30px!important;font-size:9px!important}
+.profile-chip{margin-top:6px!important;padding:9px 4px 0!important;gap:7px!important}
+.profile-avatar{width:25px!important;height:25px!important;font-size:9px!important;background:#292d33!important;color:#e4e6e9!important}
+.profile-chip>svg{width:14px!important;height:14px!important}
+.page{padding:25px 30px 42px!important}
+.page-header{margin-bottom:19px!important;gap:16px!important}
+.page-header h1{font-size:27px!important;letter-spacing:-1px!important;margin:6px 0 5px!important}
+.page-header p{font-size:10px!important;line-height:1.5!important}
+.eyebrow{font-size:8px!important;letter-spacing:1.35px!important}
+.button{height:33px!important;padding:0 10px!important;border-radius:8px!important;font-size:10px!important;gap:6px!important}
+.button svg,.icon-action svg{width:14px!important;height:14px!important}
+.icon-action{width:28px!important;height:28px!important}
+.search-box{height:33px!important;border-radius:8px!important;padding:0 9px!important;gap:7px!important}
+.search-box input{font-size:10px!important}
+.table-panel,.bottom-panel,.home-panel,.capture-card,.aside-card{border-radius:10px!important}
+.table-toolbar{gap:8px!important;padding:10px 12px!important}
+.table-panel th{font-size:8px!important}
+.table-panel td{font-size:10px!important;padding:9px 10px!important}
+.table-panel td small{font-size:9px!important}
+.pill{font-size:8px!important;padding:4px 7px!important}
+@media(max-width:1100px){.sidebar{width:214px!important}.main-area{margin-left:214px!important}.page{padding-left:22px!important;padding-right:22px!important}}
+@media(max-width:850px){
+ .sidebar{width:min(270px,84vw)!important;padding:15px 10px 10px!important}
+ .main-area{margin-left:0!important}
+ .mobile-dock{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(440px,calc(100vw - 28px))!important;height:58px!important;padding:4px!important;border-radius:15px!important;background:rgba(17,19,22,.94)!important;border:1px solid rgba(255,255,255,.1)!important;box-shadow:0 8px 28px rgba(0,0,0,.38)!important;backdrop-filter:blur(28px)!important}
+ .mobile-dock button{height:48px!important;border-radius:10px!important;gap:2px!important;font-size:8px!important;color:#aeb3bb!important}
+ .mobile-dock button svg{width:17px!important;height:17px!important;color:inherit!important}
+ .mobile-dock button.active{background:rgba(255,255,255,.09)!important;color:#f2f3f5!important}
+ .main-area{padding-bottom:78px!important}
+}
+@media(max-width:620px){.page{padding:19px 13px 32px!important}.page-header h1{font-size:25px!important}.page-header p{font-size:10px!important}}
+.workspace[data-theme="light"] .sidebar{background:rgba(250,250,251,.96)!important;border-right-color:rgba(0,0,0,.08)!important}
+.workspace[data-theme="light"] .nav-button{color:#52565d!important}
+.workspace[data-theme="light"] .nav-button svg{color:#555a62!important}
+.workspace[data-theme="light"] .nav-button.active{background:rgba(0,0,0,.065)!important;color:#111318!important;box-shadow:inset 2px 0 #555b63!important}
+.workspace[data-theme="light"] .nav-button.active svg{color:#171a1f!important}
+.workspace[data-theme="light"] .workspace-avatar,.workspace[data-theme="light"] .profile-avatar{background:#e9eaec!important;color:#34383f!important}
+.workspace[data-theme="light"] .brand-mark{background:#16191e!important;color:#f4f5f6!important}
