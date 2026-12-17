@@ -354,7 +354,7 @@ function App() {
       {loadError&&<div className="data-warning"><CircleAlert size={15}/><span>Algunas fuentes no respondieron: {loadError}</span><button onClick={refresh}>Reintentar</button></div>}
       {active==="home"&&renderHome()}{active==="stock"&&renderStock()}{active==="values"&&renderValues()}{active==="cases"&&renderCases()}{active==="operations"&&renderOperations()}{active==="capture"&&renderCapture()}{active==="inbox"&&renderInbox()}
     </main>
-    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
+    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} onSaveInspection={async(fields,id)=>{const ok=await save("inspections",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
     {modal&&<DataModal modal={modal} onClose={()=>setModal(null)} onSave={save} saving={saving}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
@@ -389,7 +389,7 @@ function CaptureWizard({onSave,saving}) {
   </section>;
 }
 
-function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],followup=[],market=[],onClose,onEdit,onUpload,onRefresh,uploading,onSaveVehicle,onSaveDocument}) {
+function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],followup=[],market=[],onClose,onEdit,onUpload,onRefresh,uploading,onSaveVehicle,onSaveDocument,onSaveInspection}) {
   const f=vehicle.fields||{};
   const [values,setValues]=useState(()=>({...f}));
   const [savingFields,setSavingFields]=useState(false);
@@ -413,6 +413,15 @@ function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],foll
     ["08 / transferencia","Documentación y condiciones de transferencia, según operación."],
     ["Llaves y accesorios","Registro de llaves, manuales y accesorios entregados."],
   ];
+  const inspectionItems=[
+    ["Exterior y carrocería","Paneles, pintura, golpes, cristales, ópticas y cierres."],
+    ["Interior","Tapizados, tablero, comandos, climatización y desgaste."],
+    ["Motor y fluidos","Arranque, pérdidas visibles, niveles y ruidos declarados/observados."],
+    ["Transmisión y tracción","Embrague/caja, diferencial y funcionamiento de la tracción."],
+    ["Neumáticos y frenos","Estado, desgaste, medidas, frenos y tren rodante."],
+    ["Electricidad y equipamiento","Luces, instrumental, accesorios y sistemas eléctricos."],
+    ["Prueba de funcionamiento","Prueba realizada, condiciones y observaciones."],
+  ];
   const debtsRequired=[
     ["Infracciones nacionales","Multas registradas en consulta nacional."],
     ["Infracciones provinciales","Multas de la provincia de radicación y circulación."],
@@ -425,6 +434,12 @@ function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],foll
   ];
   const linkedId=r=>{const v=field(r,"Vehículo");return Array.isArray(v)?v.some(x=>(typeof x==="string"?x:x.id)===vehicle.id):false;};
   const docRecord=(label,kind)=>documents.find(r=>field(r,"Documento / consulta")===label&&(!kind||field(r,"Tipo")===kind));
+  const inspectionRecord=(label)=>inspections.find(r=>field(r,"Elemento revisado")===label);
+  const persistInspection=async(label,status,detail="")=>{
+    const existing=inspectionRecord(label),key="INSPECCIÓN::"+label;setSavingItem(key);
+    const fields={"Registro de inspección":label+" · "+recTitle(vehicle),"Fecha":new Date().toISOString().slice(0,10),"Área":label,"Elemento revisado":label,"Estado":status,"Origen del dato":"Observado por Pitlane","Detalle / observación":detail||field(existing,"Detalle / observación")||"","Responsable":"Pitlane","Vehículo":[vehicle.id]};
+    try{await onSaveInspection(fields,existing?.id||null);}finally{setSavingItem("");}
+  };
   const docStatus=r=>field(r,"Estado")||"Pendiente";
   const persistItem=async(label,kind,status,observation="")=>{
     const key=kind+"::"+label;setSavingItem(key);
@@ -473,7 +488,7 @@ function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],foll
       </section>
 
       <div className="dossier-columns">
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">03 / INSPECCIÓN</span><h2>Control físico y funcional</h2><p>Registrá cada control y su resultado.</p></div><span className="dossier-count">{inspections.length}</span></div>{inspections.length?inspections.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Área")||"Inspección"} · {field(r,"Elemento revisado")||field(r,"Registro de inspección")}</b><span>{field(r,"Estado")||"Sin estado"}</span><small>{field(r,"Detalle / observación")||"Sin observaciones"} · {fmtDate(field(r,"Fecha"))}</small></div>):<p className="dossier-empty">Todavía no hay registros de inspección.</p>}<p className="dossier-empty">La inspección se completa con observaciones y evidencias; no se presume que una revisión fue realizada.</p></section>
+        <section className="dossier-section dossier-check-section"><div className="dossier-section-head"><div><span className="eyebrow">03 / INSPECCIÓN</span><h2>Control físico y funcional</h2><p>Registrá el resultado y una observación por área. El sistema no marca controles como realizados por defecto.</p></div><span className="dossier-count">{inspectionItems.filter(([label])=>["Correcto a simple vista","Observación","Requiere revisión profesional","No aplica"].includes(field(inspectionRecord(label),"Estado"))).length}/{inspectionItems.length}</span></div><div className="dossier-checklist">{inspectionItems.map(([label,description])=>{const record=inspectionRecord(label),status=field(record,"Estado")||"No revisado",key="INSPECCIÓN::"+label;return <div className="dossier-check-row debt-row" key={label}><div className="dossier-check-copy"><b>{label}</b><small>{description}</small><input className="dossier-note-input" placeholder="Observación del control" value={notes["INSPECCIÓN::"+label]??field(record,"Detalle / observación")??""} onChange={e=>setNotes(s=>({...s,["INSPECCIÓN::"+label]:e.target.value}))} onBlur={()=>{if(record||notes["INSPECCIÓN::"+label])persistInspection(label,status,notes["INSPECCIÓN::"+label]);}}/></div><select aria-label={"Resultado de "+label} value={status} disabled={savingItem===key} onChange={e=>persistInspection(label,e.target.value,notes["INSPECCIÓN::"+label]??field(record,"Detalle / observación")??"")}>{["No revisado","Correcto a simple vista","Observación","Requiere revisión profesional","No aplica"].map(v=><option key={v}>{v}</option>)}</select></div>;})}</div><p className="dossier-empty">Una observación visual no reemplaza un diagnóstico mecánico ni una verificación profesional.</p></section>
         <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">04 / ECONOMÍA</span><h2>Condiciones comerciales</h2></div></div>{[["Precio pretendido",f["Precio pretendido por propietario"]],["Neto pretendido",f["Neto pretendido"]],["Precio estimado de mercado",f["Precio estimado de mercado"]],["Precio de publicación propuesto",f["Precio de publicación propuesto"]]].map(([k,v])=><div className="dossier-money-row" key={k}><span>{k}</span><b>{money(v)}</b></div>)}<div className="dossier-longtext"><span>MODALIDAD DE HONORARIOS</span><p>{f["Modalidad de honorarios"]||"A definir después de la evaluación"}</p></div></section>
       </div>
 
