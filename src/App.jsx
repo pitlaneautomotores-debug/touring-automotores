@@ -460,7 +460,7 @@ function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],foll
     ["Otras deudas","Cualquier obligación o reclamo informado por el titular."],
   ];
   const linkedId=r=>{const v=field(r,"Vehículo");return Array.isArray(v)?v.some(x=>(typeof x==="string"?x:x.id)===vehicle.id):false;};
-  const docRecord=(label,kind)=>documents.find(r=>field(r,"Documento / consulta")===label&&(!kind||field(r,"Tipo")===kind));
+  const docRecord=(label,kind)=>documents.find(r=>field(r,"Documento / consulta")===label&&(!kind||field(r,"Tipo")===kind)&&((field(r,"Vehículo")||[]).includes(vehicle.id)));
   const inspectionRecord=(label)=>inspections.find(r=>field(r,"Elemento revisado")===label);
   const persistInspection=async(label,status,detail="")=>{
     const existing=inspectionRecord(label),key="INSPECCIÓN::"+label;setSavingItem(key);
