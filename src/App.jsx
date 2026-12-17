@@ -43,7 +43,7 @@ const statusTone = s => /Publicado|Captación aprobada|Entregado|Completada|Reci
 
 async function encodePhoto(file) {
   let blob=file;
-  if(file.size>2.4*1024*1024 && /^image\\/(jpeg|png|webp)$/i.test(file.type) && typeof createImageBitmap==="function") {
+  if(file.size>2.4*1024*1024 && /^image\/(jpeg|png|webp)$/i.test(file.type) && typeof createImageBitmap==="function") {
     const bitmap=await createImageBitmap(file);
     const scale=Math.min(1,2200/Math.max(bitmap.width,bitmap.height));
     const canvas=document.createElement("canvas");
@@ -56,9 +56,9 @@ async function encodePhoto(file) {
   }
   if(blob.size>3*1024*1024) throw new Error(file.name+": supera 3 MB. Reducila o elegí otra foto.");
   const contentType=blob.type||file.type;
-  if(!/^image\\/(jpeg|png|webp|heic|heif|avif)$/i.test(contentType)) throw new Error(file.name+": formato de imagen no compatible.");
+  if(!/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(contentType)) throw new Error(file.name+": formato de imagen no compatible.");
   const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("No se pudo leer "+file.name));reader.readAsDataURL(blob);});
-  return {contentType,filename:blob!==file?file.name.replace(/\\.[^.]+$/,"")+".jpg":file.name,file:String(dataUrl).split(",")[1]};
+  return {contentType,filename:blob!==file?file.name.replace(/\.[^.]+$/,"")+".jpg":file.name,file:String(dataUrl).split(",")[1]};
 }
 \nconst safeText = v => String(v ?? "").trim();
 const parseNumber = v => v === "" || v == null ? undefined : Number(String(v).replace(/[^\d.-]/g,""));
