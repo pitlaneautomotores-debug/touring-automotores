@@ -279,3 +279,40 @@ td{padding:17px 19px;font-size:11px}
 .workspace[data-theme="light"] .dossier-dropzone>span:not(.dossier-drop-icon):not(.button){color:#68798d}
 .workspace[data-theme="light"] .dossier-add-more{color:#4c78ad}
 .workspace[data-theme="light"] .data-modal{background:rgba(255,255,255,.97);border-color:rgba(25,39,57,.12);color:#1d2b39}
+
+
+/* Complete, editable vehicle dossier */
+.dossier-edit-section{margin-top:18px}
+.dossier-form-group{padding:19px 0;border-top:1px solid var(--pl-line)}
+.dossier-form-group:first-of-type{border-top:0;padding-top:0}
+.dossier-form-group h3{font-size:13px;letter-spacing:.2px;margin:0 0 14px;color:var(--pl-text)}
+.dossier-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.dossier-inline-field{min-width:0}
+.dossier-inline-field input,.dossier-inline-field select{min-height:45px;font-size:14px;padding:11px 12px;border-radius:12px}
+.dossier-check-columns{align-items:start}
+.dossier-check-section{min-width:0}
+.dossier-checklist{display:grid;gap:0}
+.dossier-check-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(122px,155px);align-items:center;gap:13px;padding:14px 0;border-top:1px solid var(--pl-line)}
+.dossier-check-row:first-child{border-top:0}
+.dossier-check-copy{display:grid;gap:5px;min-width:0}
+.dossier-check-copy b{font-size:12px;color:var(--pl-text);font-weight:620}
+.dossier-check-copy small{font-size:10px;line-height:1.55;color:var(--pl-muted)}
+.dossier-check-copy p{font-size:10px;line-height:1.5;color:var(--pl-muted);margin:2px 0 0;white-space:pre-wrap}
+.dossier-check-row select{width:100%;min-width:0;min-height:40px;padding:8px 9px;border:1px solid var(--pl-line);border-radius:11px;background:var(--pl-glass-strong);color:var(--pl-text);font:inherit;font-size:11px}
+.dossier-note-input{width:100%;min-width:0;min-height:38px;padding:9px 10px;border:1px solid var(--pl-line);border-radius:10px;background:var(--pl-glass);color:var(--pl-text);font:inherit;font-size:11px;margin-top:5px}
+.dossier-check-row select:disabled{opacity:.55}
+.dossier-check-section .dossier-section-head p{max-width:620px}
+@media(max-width:760px){
+ .dossier-form-grid{grid-template-columns:1fr;gap:10px}
+ .dossier-form-group{padding:15px 0}
+ .dossier-check-row{grid-template-columns:minmax(0,1fr) 116px;gap:8px;padding:12px 0}
+ .dossier-check-row select{font-size:10px;min-height:42px;padding:7px 5px}
+ .dossier-check-copy b{font-size:11px}
+ .dossier-check-copy small{font-size:9px}
+ .dossier-check-section .dossier-section-head{align-items:flex-start}
+ .dossier-edit-section .dossier-section-head .button{width:100%;justify-content:center}
+}
+.workspace[data-theme="light"] .dossier-form-group{border-color:rgba(25,39,57,.1)}
+.workspace[data-theme="light"] .dossier-form-group h3,.workspace[data-theme="light"] .dossier-check-copy b{color:#1f2c3a}
+.workspace[data-theme="light"] .dossier-check-row{border-color:rgba(25,39,57,.09)}
+.workspace[data-theme="light"] .dossier-check-row select,.workspace[data-theme="light"] .dossier-note-input{background:rgba(255,255,255,.92);border-color:rgba(25,39,57,.14);color:#263342}
