@@ -60,7 +60,8 @@ async function encodePhoto(file) {
   const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("No se pudo leer "+file.name));reader.readAsDataURL(blob);});
   return {contentType,filename:blob!==file?file.name.replace(/\.[^.]+$/,"")+".jpg":file.name,file:String(dataUrl).split(",")[1]};
 }
-\nconst safeText = v => String(v ?? "").trim();
+
+const safeText = v => String(v ?? "").trim();
 const parseNumber = v => v === "" || v == null ? undefined : Number(String(v).replace(/[^\d.-]/g,""));
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
