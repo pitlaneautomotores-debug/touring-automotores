@@ -40,7 +40,27 @@ const fmtDate = v => v ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String
 const field = (r,k) => r?.fields?.[k] ?? "";
 const recTitle = r => field(r,"Expediente") || [field(r,"Marca"),field(r,"Modelo")].filter(Boolean).join(" ") || "Expediente";
 const statusTone = s => /Publicado|Captación aprobada|Entregado|Completada|Recibido/i.test(s) ? "green" : /Reservado|Evaluación|Pendiente|Propuesta|Inspección/i.test(s) ? "amber" : /No captado|Vencido|Pausado/i.test(s) ? "red" : "muted";
-const safeText = v => String(v ?? "").trim();
+
+async function encodePhoto(file) {
+  let blob=file;
+  if(file.size>2.4*1024*1024 && /^image\\/(jpeg|png|webp)$/i.test(file.type) && typeof createImageBitmap==="function") {
+    const bitmap=await createImageBitmap(file);
+    const scale=Math.min(1,2200/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close?.();
+    const compressed=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.82));
+    if(compressed && compressed.size<file.size) blob=compressed;
+  }
+  if(blob.size>3*1024*1024) throw new Error(file.name+": supera 3 MB. Reducila o elegí otra foto.");
+  const contentType=blob.type||file.type;
+  if(!/^image\\/(jpeg|png|webp|heic|heif|avif)$/i.test(contentType)) throw new Error(file.name+": formato de imagen no compatible.");
+  const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("No se pudo leer "+file.name));reader.readAsDataURL(blob);});
+  return {contentType,filename:blob!==file?file.name.replace(/\\.[^.]+$/,"")+".jpg":file.name,file:String(dataUrl).split(",")[1]};
+}
+\nconst safeText = v => String(v ?? "").trim();
 const parseNumber = v => v === "" || v == null ? undefined : Number(String(v).replace(/[^\d.-]/g,""));
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -118,7 +138,7 @@ function App() {
   const [valumotorError,setValumotorError]=useState("");
   const [valumotorRaw,setValumotorRaw]=useState(null);
   const [valumotorDetail,setValumotorDetail]=useState(null);
-  const [valumotorDetailLoading,setValumotorDetailLoading]=useState(false);
+  const [valumotorDetailLoading,setValumotorDetailLoading]=useState(false);\n  const [photoUploading,setPhotoUploading]=useState(false);
 
 
 
@@ -140,6 +160,39 @@ function App() {
   async function signIn(e){e.preventDefault();setBusy(true);setAuthError("");try{const r=await fetch("/api/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});const d=await r.json();if(!r.ok)throw new Error(d.error||"No se pudo ingresar.");const s=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});if(!(await s.json()).authenticated)throw new Error("La sesión no quedó guardada.");setAuthenticated(true);setPassword("");}catch(e){setAuthError(e.message);}finally{setBusy(false);}}
   async function signOut(){try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"});}finally{setAuthenticated(false);setData(emptyData);setActive("home");}}
   async function save(table,fields,recordId=null){setSaving(true);try{await api(table,recordId?"PATCH":"POST",fields,recordId);await refresh();setModal(null);notify(recordId?"Cambios guardados":"Registro creado");return true;}catch(e){notify(e.message);return false;}finally{setSaving(false);}}
+  async function uploadVehiclePhotos(vehicle,files) {
+    const selectedFiles=Array.from(files||[]).filter(file=>file.type.startsWith("image/"));
+    if(!selectedFiles.length)return;
+    setPhotoUploading(true);
+    try {
+      const inspection=await api("inspections","POST",{
+        "Registro de inspección":"Registro fotográfico · "+recTitle(vehicle),
+        "Fecha":new Date().toISOString().slice(0,10),
+        "Área":"Observación general",
+        "Elemento revisado":"Registro fotográfico",
+        "Estado":"No revisado",
+        "Origen del dato":"Observado por Pitlane",
+        "Detalle / observación":"Carga de fotografías desde PITLANE Workspace.",
+        "Responsable":"Pitlane",
+        "Vehículo":[vehicle.id]
+      });
+      const inspectionId=inspection.record?.id;
+      if(!inspectionId)throw new Error("Se creó la inspección pero no se recibió su identificador.");
+      let uploaded=0;
+      for(const file of selectedFiles) {
+        const payload=await encodePhoto(file);
+        const response=await fetch("/api/vehicle-photo",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({inspectionRecordId:inspectionId,...payload})});
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||"No se pudo subir "+file.name);
+        uploaded++;
+      }
+      await refresh();
+      notify(uploaded===1?"Fotografía agregada al expediente":uploaded+" fotografías agregadas al expediente");
+    } catch(error) {
+      await refresh();
+      notify(error.message||"No se pudieron cargar las fotografías.");
+    } finally {setPhotoUploading(false);}
+  }
 
   async function searchValumotor(e){
     e?.preventDefault?.();
@@ -200,7 +253,7 @@ function App() {
   const activeCases=vehicles.filter(v=>!["Entregado / cerrado","No captado"].includes(field(v,"Estado del proceso")));
   const pendingTasks=data.followup.filter(r=>!["Completada","Hecha","Cerrada","Cancelada"].includes(field(r,"Estado de tarea")));
   const currentNav=nav.find(n=>n.id===active);
-  const photoFor=id=>{const found=data.inspections.find(r=>{const linked=field(r,"Vehículo");return Array.isArray(linked)&&linked.some(x=>(typeof x==="string"?x:x.id)===id)&&Array.isArray(field(r,"Foto / evidencia"))&&field(r,"Foto / evidencia").length;});return found?field(found,"Foto / evidencia")[0]?.url:null;};
+  const photosFor=id=>data.inspections.filter(r=>{const linked=field(r,"Vehículo");return Array.isArray(linked)&&linked.some(x=>(typeof x==="string"?x:x.id)===id);}).flatMap(r=>(field(r,"Foto / evidencia")||[]).map(file=>({...file,inspectionId:r.id,inspectionDate:field(r,"Fecha")})));\n  const photoFor=id=>photosFor(id)[0]?.url||null;
   const filteredCases=useMemo(()=>vehicles.filter(v=>{const hay=[...Object.values(v.fields||{})].map(x=>typeof x==="object"?JSON.stringify(x):String(x)).join(" ").toLowerCase();const q=query.toLowerCase();return (!q||hay.includes(q))&&(filter==="Todos"||field(v,"Estado del proceso")===filter);}),[vehicles,query,filter]);
   const filteredValues=useMemo(()=>data.market.filter(r=>{const q=query.toLowerCase();const hay=Object.values(r.fields||{}).map(x=>String(x??"")).join(" ").toLowerCase();return !q||hay.includes(q);}),[data.market,query]);
   const globalResults=useMemo(()=>{const q=globalSearch.trim().toLowerCase();if(q.length<2)return [];const groups=[{key:"vehicles",label:"Vehículo",page:"cases",rows:data.vehicles,title:r=>[field(r,"Marca"),field(r,"Modelo"),field(r,"Versión"),field(r,"Patente"),field(r,"Expediente")].filter(Boolean).join(" "),detail:r=>field(r,"Estado del proceso")||"Expediente"},{key:"clients",label:"Cliente",page:"operations",rows:data.clients,title:r=>[field(r,"Nombre"),field(r,"Apellido"),field(r,"Nombre completo"),field(r,"Teléfono")].filter(Boolean).join(" "),detail:r=>field(r,"Teléfono")||"Cliente"},{key:"leads",label:"Interesado",page:"operations",rows:data.leads,title:r=>[field(r,"Nombre"),field(r,"Nombre completo"),field(r,"Teléfono"),field(r,"Vehículo de interés")].filter(Boolean).join(" "),detail:r=>field(r,"Estado comercial")||"Interesado"},{key:"followup",label:"Seguimiento",page:"operations",rows:data.followup,title:r=>[field(r,"Actividad"),field(r,"Próxima acción"),field(r,"Cliente"),field(r,"Vehículo")].filter(Boolean).join(" "),detail:r=>field(r,"Estado de tarea")||"Seguimiento"},{key:"documents",label:"Documento",page:"operations",rows:data.documents,title:r=>[field(r,"Documento"),field(r,"Tipo"),field(r,"Vehículo"),field(r,"Cliente")].filter(Boolean).join(" "),detail:r=>field(r,"Estado")||"Documento"}];return groups.flatMap(g=>g.rows.map(r=>({id:r.id,group:g.key,label:g.label,page:g.page,title:g.title(r)||g.label,detail:g.detail(r),record:r}))).filter(r=>(r.title+" "+r.detail).toLowerCase().includes(q)).slice(0,8);},[globalSearch,data]);
@@ -298,7 +351,7 @@ function App() {
       {loadError&&<div className="data-warning"><CircleAlert size={15}/><span>Algunas fuentes no respondieron: {loadError}</span><button onClick={refresh}>Reintentar</button></div>}
       {active==="home"&&renderHome()}{active==="stock"&&renderStock()}{active==="values"&&renderValues()}{active==="cases"&&renderCases()}{active==="operations"&&renderOperations()}{active==="capture"&&renderCapture()}{active==="inbox"&&renderInbox()}
     </main>
-    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
+    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} onUpload={files=>uploadVehiclePhotos(selected,files)} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
     {modal&&<DataModal modal={modal} onClose={()=>setModal(null)} onSave={save} saving={saving}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
