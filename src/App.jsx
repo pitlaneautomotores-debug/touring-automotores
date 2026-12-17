@@ -21,6 +21,8 @@ const nav = [
 ];
 function routeFromPath(pathname) {
   const path = String(pathname || "/").replace(/\/+$/, "") || "/";
+  const requested = new URLSearchParams(window.location.search).get("section");
+  if (path === "/" && nav.some(item => item.id === requested)) return requested;
   if (path === "/captacion" || path === "/captacion.html") return "capture";
   if (path === "/inbox") return "inbox";
   const match = path.match(/^\/workspace\/([^/]+)$/);
@@ -28,7 +30,7 @@ function routeFromPath(pathname) {
   return nav.some(item => item.id === section) ? section : "home";
 }
 function pathForRoute(id) {
-  return id === "home" ? "/workspace" : "/workspace/" + id;
+  return id === "home" ? "/" : "/?section=" + encodeURIComponent(id);
 }
 const emptyData = { vehicles: [], inspections: [], documents: [], followup: [], leads: [], market: [], clients: [], operations: [], history: [] };
 const statusOptions = ["Contacto inicial","Inspección pendiente","En evaluación","Propuesta comercial","Pendiente de firma","Captación aprobada","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","No captado","Pausado"];
@@ -280,7 +282,7 @@ function App() {
 
   const renderCapture=()=> <CaptureWizard onSave={async fields=>{const ok=await save("vehicles",fields);if(ok){localStorage.removeItem("pitlane-capture-draft-v2");go("cases");}}} saving={saving}/>;
 
-  const renderInbox=()=> <section className="inbox-page"><div className="inbox-header"><div><span className="eyebrow">CANALES CONECTADOS</span><h1>Inbox</h1><p>WhatsApp · Instagram · Messenger · Web</p></div><a className="button secondary" href="/workspace/inbox" target="_blank" rel="noreferrer">Abrir en otra ventana <ArrowUpRight size={14}/></a></div><iframe src="/inbox-embedded?embedded=1" title="Inbox multicanal" /></section>;
+  const renderInbox=()=> <section className="inbox-page"><div className="inbox-header"><div><span className="eyebrow">CANALES CONECTADOS</span><h1>Inbox</h1><p>WhatsApp · Instagram · Messenger · Web</p></div><a className="button secondary" href="/?section=inbox" target="_blank" rel="noreferrer">Abrir en otra ventana <ArrowUpRight size={14}/></a></div><iframe src="/inbox-embedded?embedded=1" title="Inbox multicanal" /></section>;
 
   return <div className="workspace" data-theme={theme}>
     {menuOpen&&<button className="mobile-scrim" onClick={()=>setMenuOpen(false)} aria-label="Cerrar menú"/>}
