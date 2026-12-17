@@ -139,7 +139,8 @@ function App() {
   const [valumotorError,setValumotorError]=useState("");
   const [valumotorRaw,setValumotorRaw]=useState(null);
   const [valumotorDetail,setValumotorDetail]=useState(null);
-  const [valumotorDetailLoading,setValumotorDetailLoading]=useState(false);\n  const [photoUploading,setPhotoUploading]=useState(false);
+  const [valumotorDetailLoading,setValumotorDetailLoading]=useState(false);
+  const [photoUploading,setPhotoUploading]=useState(false);
 
 
 
@@ -254,7 +255,8 @@ function App() {
   const activeCases=vehicles.filter(v=>!["Entregado / cerrado","No captado"].includes(field(v,"Estado del proceso")));
   const pendingTasks=data.followup.filter(r=>!["Completada","Hecha","Cerrada","Cancelada"].includes(field(r,"Estado de tarea")));
   const currentNav=nav.find(n=>n.id===active);
-  const photosFor=id=>data.inspections.filter(r=>{const linked=field(r,"Vehículo");return Array.isArray(linked)&&linked.some(x=>(typeof x==="string"?x:x.id)===id);}).flatMap(r=>(field(r,"Foto / evidencia")||[]).map(file=>({...file,inspectionId:r.id,inspectionDate:field(r,"Fecha")})));\n  const photoFor=id=>photosFor(id)[0]?.url||null;
+  const photosFor=id=>data.inspections.filter(r=>{const linked=field(r,"Vehículo");return Array.isArray(linked)&&linked.some(x=>(typeof x==="string"?x:x.id)===id);}).flatMap(r=>(field(r,"Foto / evidencia")||[]).map(file=>({...file,inspectionId:r.id,inspectionDate:field(r,"Fecha")})));
+  const photoFor=id=>photosFor(id)[0]?.url||null;
   const filteredCases=useMemo(()=>vehicles.filter(v=>{const hay=[...Object.values(v.fields||{})].map(x=>typeof x==="object"?JSON.stringify(x):String(x)).join(" ").toLowerCase();const q=query.toLowerCase();return (!q||hay.includes(q))&&(filter==="Todos"||field(v,"Estado del proceso")===filter);}),[vehicles,query,filter]);
   const filteredValues=useMemo(()=>data.market.filter(r=>{const q=query.toLowerCase();const hay=Object.values(r.fields||{}).map(x=>String(x??"")).join(" ").toLowerCase();return !q||hay.includes(q);}),[data.market,query]);
   const globalResults=useMemo(()=>{const q=globalSearch.trim().toLowerCase();if(q.length<2)return [];const groups=[{key:"vehicles",label:"Vehículo",page:"cases",rows:data.vehicles,title:r=>[field(r,"Marca"),field(r,"Modelo"),field(r,"Versión"),field(r,"Patente"),field(r,"Expediente")].filter(Boolean).join(" "),detail:r=>field(r,"Estado del proceso")||"Expediente"},{key:"clients",label:"Cliente",page:"operations",rows:data.clients,title:r=>[field(r,"Nombre"),field(r,"Apellido"),field(r,"Nombre completo"),field(r,"Teléfono")].filter(Boolean).join(" "),detail:r=>field(r,"Teléfono")||"Cliente"},{key:"leads",label:"Interesado",page:"operations",rows:data.leads,title:r=>[field(r,"Nombre"),field(r,"Nombre completo"),field(r,"Teléfono"),field(r,"Vehículo de interés")].filter(Boolean).join(" "),detail:r=>field(r,"Estado comercial")||"Interesado"},{key:"followup",label:"Seguimiento",page:"operations",rows:data.followup,title:r=>[field(r,"Actividad"),field(r,"Próxima acción"),field(r,"Cliente"),field(r,"Vehículo")].filter(Boolean).join(" "),detail:r=>field(r,"Estado de tarea")||"Seguimiento"},{key:"documents",label:"Documento",page:"operations",rows:data.documents,title:r=>[field(r,"Documento"),field(r,"Tipo"),field(r,"Vehículo"),field(r,"Cliente")].filter(Boolean).join(" "),detail:r=>field(r,"Estado")||"Documento"}];return groups.flatMap(g=>g.rows.map(r=>({id:r.id,group:g.key,label:g.label,page:g.page,title:g.title(r)||g.label,detail:g.detail(r),record:r}))).filter(r=>(r.title+" "+r.detail).toLowerCase().includes(q)).slice(0,8);},[globalSearch,data]);
