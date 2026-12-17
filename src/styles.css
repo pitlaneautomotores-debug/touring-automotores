@@ -177,3 +177,13 @@ body{background:var(--bg);color:var(--text)}
 .vm-detail-panel{margin-top:14px}
 .vm-detail-panel .table-scroll{border:0}
 @media(max-width:650px){.vm-panel-heading{flex-direction:column}.vm-search-form{flex-direction:column;align-items:stretch}.vm-search-form .button{width:100%;justify-content:center}.vm-result{align-items:flex-start}.vm-result .button{white-space:nowrap}.vm-results-head{flex-direction:column;gap:4px}}
+
+/* Valumotor permanece cerrado para conservar la composición original de Valores */
+.vm-search-panel{padding:0;gap:0}
+.vm-summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;cursor:pointer;color:var(--text);font-size:12px}
+.vm-summary::-webkit-details-marker{display:none}
+.vm-summary::after{content:"+";color:var(--muted);font-size:18px;line-height:1}
+.vm-search-panel[open] .vm-summary::after{content:"−"}
+.vm-summary span{color:var(--muted);font-size:10px}
+.vm-panel-content{padding:0 20px 20px;border-top:1px solid var(--line)}
+.vm-panel-content .vm-panel-heading{padding-top:16px}
