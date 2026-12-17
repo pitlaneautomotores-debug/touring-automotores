@@ -10,6 +10,7 @@ const modules = [
   { id: "inbox", label: "Inbox", icon: Inbox, note: "WhatsApp · Instagram · Messenger" },
   { id: "cases", label: "Expedientes", icon: CarFront, note: "Captación y carpeta del vehículo" },
   { id: "operations", label: "Operación", icon: Activity, note: "Clientes · seguimiento · documentos" },
+  { id: "capture", label: "Captación", icon: Plus, note: "Ingreso inicial de vehículos" },
 ];
 
 const links = {
@@ -79,6 +80,7 @@ function App() {
         {active === "inbox" && <EmbeddedModule title="Inbox multicanal" description="Conversaciones centralizadas de WhatsApp, Instagram y Messenger." src={links.inbox}/>}
         {active === "cases" && <EmbeddedModule title="Expedientes de vehículos" description="Carpetas de captación, evaluación, documentación y aprobación." src={links.cases}/>}
         {active === "operations" && <EmbeddedModule title="Operación" description="Clientes, interesados, seguimiento, documentos y operaciones." src={links.cases}/>}
+        {active === "capture" && <EmbeddedModule title="Captación" description="Formulario de ingreso y evaluación inicial del vehículo." src={links.capture}/>}
       </main>
     </div>
   );
@@ -106,6 +108,7 @@ function Home({ openModule }) {
         <ModuleCard icon={Inbox} title="Inbox" description="Atender mensajes y responder consultas." meta="WhatsApp · Instagram · Messenger" onClick={() => openModule("inbox")}/>
         <ModuleCard icon={CarFront} title="Expedientes" description="Captar y administrar cada vehículo." meta="Carpetas de clientes" onClick={() => openModule("cases")}/>
         <ModuleCard icon={Activity} title="Operación" description="Consultar clientes y tareas de seguimiento." meta="Gestión operativa" onClick={() => openModule("operations")}/>
+        <ModuleCard icon={Plus} title="Captación" description="Abrir una carpeta desde el primer contacto." meta="Formulario de captación" onClick={() => openModule("capture")}/>
       </div>
 
       <div className="bottom-note"><div className="note-icon"><CheckCircle2 size={17}/></div><div><b>Migración sin interrupciones</b><p>Las herramientas actuales siguen funcionando. Esta interfaz reúne sus accesos mientras se integran y prueban sus funciones.</p></div><ArrowUpRight size={16}/></div>
