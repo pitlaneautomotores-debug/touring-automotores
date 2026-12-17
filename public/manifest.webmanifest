@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "PITLANE Workspace",
+  "short_name": "PITLANE",
+  "description": "PITLANE · espacio privado de operaciones",
+  "lang": "es-AR",
+  "start_url": "/?section=home",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b0c0e",
+  "theme_color": "#0b0c0e",
+  "icons": [
+    { "src": "/pitlane-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
