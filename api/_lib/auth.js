@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const COOKIE = "pitlane_admin";
 const MAX_AGE = 60 * 60 * 8;
-function secret(){ return process.env.SESSION_SECRET || ""; }
+function secret(){ return process.env.PITLANE_SSO_SECRET || process.env.SESSION_SECRET || ""; }
 function sign(value){ return crypto.createHmac("sha256", secret()).update(value).digest("base64url"); }
 function cookieValue(req){
   const raw = req.headers.cookie || "";
