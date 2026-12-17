@@ -20,10 +20,10 @@ const nav = [
   { id: "capture", label: "Captación", icon: Plus, group: "management" },
 ];
 function routeFromPath(pathname) {
-  const path = String(pathname || "/").replace(/\\/+$/, "") || "/";
+  const path = String(pathname || "/").replace(/\/+$/, "") || "/";
   if (path === "/captacion" || path === "/captacion.html") return "capture";
   if (path === "/inbox") return "inbox";
-  const match = path.match(/^\\/workspace\\/([^/]+)$/);
+  const match = path.match(/^\/workspace\/([^/]+)$/);
   const section = match?.[1];
   return nav.some(item => item.id === section) ? section : "home";
 }
