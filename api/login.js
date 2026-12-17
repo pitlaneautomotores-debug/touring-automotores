@@ -3,7 +3,7 @@ const {issueSession,json}=require("./_lib/auth");
 module.exports=async function(req,res){
   if(req.method!=="POST") return json(res,405,{error:"Método no permitido"});
   const configured=process.env.ADMIN_PASSWORD;
-  if(!configured || !process.env.SESSION_SECRET) return json(res,503,{error:"Falta configurar el acceso privado en el servidor."});
+  if(!configured || !(process.env.PITLANE_SSO_SECRET || process.env.SESSION_SECRET)) return json(res,503,{error:"Falta configurar el acceso privado en el servidor."});
   let body={};try{body=typeof req.body==="object"&&req.body?req.body:JSON.parse(await new Promise((resolve,reject)=>{let s="";req.on("data",c=>s+=c);req.on("end",()=>resolve(s));req.on("error",reject)}));}catch{return json(res,400,{error:"Solicitud inválida"});}
   const password=String(body.password||"");
   const a=Buffer.from(password),b=Buffer.from(configured);
