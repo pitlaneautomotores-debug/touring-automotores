@@ -103,6 +103,9 @@ function App() {
   const [valumotorLoading,setValumotorLoading]=useState(false);
   const [valumotorError,setValumotorError]=useState("");
   const [valumotorRaw,setValumotorRaw]=useState(null);
+  const [valumotorDetail,setValumotorDetail]=useState(null);
+  const [valumotorDetailLoading,setValumotorDetailLoading]=useState(false);
+
 
 
   useEffect(()=>{let live=true;fetch("/api/session",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(live)setAuthenticated(Boolean(d.authenticated));}).catch(()=>{if(live)setAuthError("No se pudo comprobar la sesión.");}).finally(()=>{if(live)setChecking(false);});return()=>{live=false;};},[]);
@@ -145,6 +148,36 @@ function App() {
   }
   function valumotorDetail(item){
     return [item.marca,item.modelo,item.version,item.anio||item.año].filter(Boolean).join(" · ")||item.descripcion||item.slug||"Coincidencia del catálogo";
+  }
+
+  async function loadValumotorVersion(item){
+    const id=item.id||item.version_id||item.versionId;
+    if(!id){setValumotorError("La coincidencia no incluye un identificador de versión para consultar sus precios.");return;}
+    setValumotorDetailLoading(true);setValumotorError("");setValumotorDetail(null);
+    try{
+      const response=await fetch("/api/valumotor?action=version&id="+encodeURIComponent(id),{credentials:"same-origin",cache:"no-store"});
+      const body=await response.json();
+      if(!response.ok)throw new Error(body.error||"No se pudo consultar la versión.");
+      setValumotorDetail(body.data??body);
+    }catch(error){setValumotorError(error.message||"No se pudo abrir la versión.");}
+    finally{setValumotorDetailLoading(false);}
+  }
+  function valumotorPriceRows(detail){
+    if(!detail)return [];
+    const root=detail.version||detail.data||detail;
+    const rows=root.precios||root.prices||root.valores||root.years||root.anios||root.años||root.usados||[];
+    return Array.isArray(rows)?rows:[];
+  }
+  async function saveValumotorPrice(row){
+    const root=valumotorDetail?.version||valumotorDetail?.data||valumotorDetail||{};
+    const price=parseNumber(row.precio??row.price??row.valor??row.value??row.importe);
+    const year=parseNumber(row.anio??row.año??row.year??row.modelo_anio);
+    if(!price){notify("La respuesta no incluye un precio numérico para guardar.");return;}
+    const name=[root.marca,root.modelo,root.nombre||root.version||root.descripcion].filter(Boolean).join(" ");
+    const currency=String(row.moneda||row.currency||root.moneda||"ARS").toUpperCase();
+    const updated=row.fecha_actualizacion||row.actualizado||row.updated_at||row.fecha||"No informada";
+    const fields={"Referencia":"Valumotor | "+(name||valumotorQuery),"Fuente":"Otro","URL":"https://valumotor.com/precios/autos","Precio publicado":price,"Año":year,"Fecha de consulta":new Date().toISOString().slice(0,10),"Observaciones":"Fuente: Valumotor API. Moneda: "+currency+". Actualización informada por la fuente: "+updated+". Valor orientativo; no constituye tasación."};
+    await save("market",fields);
   }
   const vehicles=data.vehicles;
   const published=vehicles.filter(v=>["Publicado","En negociación","Reservado","Vendido"].includes(field(v,"Estado del proceso")));
@@ -192,8 +225,13 @@ function App() {
       <div className="vm-panel-heading"><div><span className="eyebrow">CONSULTA AUTOMÁTICA</span><h2>Valumotor <span>API</span></h2><p>Buscá marca, modelo o versión y consultá la referencia de precios disponible.</p></div><a className="button secondary small" href="https://valumotor.com/" target="_blank" rel="noreferrer">Abrir Valumotor <ArrowUpRight size={14}/></a></div>
       <form className="vm-search-form" onSubmit={searchValumotor}><div className="search-box"><Search size={16}/><input value={valumotorQuery} onChange={e=>setValumotorQuery(e.target.value)} placeholder="Ej.: Ford Ranger XL 4x4" aria-label="Buscar en Valumotor"/></div><button className="button primary" disabled={valumotorLoading}>{valumotorLoading?"Consultando…":"Consultar precios"} <ArrowRight size={15}/></button></form>
       {valumotorError&&<div className="vm-message">{valumotorError}{valumotorError.toLowerCase().includes("api key")||valumotorError.toLowerCase().includes("configur")?<a href="https://valumotor.com/" target="_blank" rel="noreferrer">Crear API key gratuita <ArrowUpRight size={13}/></a>:null}</div>}
-      {valumotorResults.length>0&&<div className="vm-results"><div className="vm-results-head"><b>{valumotorResults.length} coincidencias</b><span>Datos devueltos por Valumotor</span></div>{valumotorResults.slice(0,12).map((item,index)=><div className="vm-result" key={item.id||item.version_id||index}><div><b>{valumotorLabel(item)}</b><small>{valumotorDetail(item)}</small></div><span className="vm-result-id">{item.id||item.version_id||"CATÁLOGO"}</span></div>)}</div>}
+      {valumotorResults.length>0&&<div className="vm-results"><div className="vm-results-head"><b>{valumotorResults.length} coincidencias</b><span>Datos devueltos por Valumotor</span></div>{valumotorResults.slice(0,12).map((item,index)=><div className="vm-result" key={item.id||item.version_id||index}><div><b>{valumotorLabel(item)}</b><small>{valumotorDetail(item)}</small></div><button className="button secondary small" onClick={()=>loadValumotorVersion(item)}>{valumotorDetailLoading?"Consultando…":"Ver precios"} <ArrowUpRight size={13}/></button></div>)}</div>}
       {valumotorRaw&&!valumotorResults.length&&<details className="vm-raw"><summary>Ver respuesta técnica</summary><pre>{JSON.stringify(valumotorRaw,null,2)}</pre></details>}
+      {valumotorDetail&&<div className="vm-detail-panel"><div className="vm-results-head"><b>Detalle de versión</b><span>Valumotor · datos originales</span></div>
+        {valumotorPriceRows(valumotorDetail).length>0?<div className="table-scroll"><table><thead><tr><th>AÑO</th><th>PRECIO</th><th>MONEDA</th><th>ACTUALIZACIÓN</th><th></th></tr></thead><tbody>{valumotorPriceRows(valumotorDetail).map((row,index)=><tr key={row.anio||row.año||row.year||index}><td>{row.anio||row.año||row.year||"—"}</td><td className="money-cell">{money(row.precio??row.price??row.valor??row.value??row.importe)}</td><td>{row.moneda||row.currency||"—"}</td><td>{row.fecha_actualizacion||row.actualizado||row.updated_at||row.fecha||"—"}</td><td><button className="button primary small" onClick={()=>saveValumotorPrice(row)}>Guardar referencia</button></td></tr>)}</tbody></table></div>
+        :<details className="vm-raw" open><summary>Respuesta de precios recibida</summary><pre>{JSON.stringify(valumotorDetail,null,2)}</pre></details>}
+      </div>}
+
       <div className="vm-disclaimer">La referencia es un precio de lista orientativo, no una tasación del estado particular de la unidad. Se conserva la moneda y la fecha informada por la fuente.</div>
     </div>
     <div className="infoauto-banner"><div className="infoauto-logo">INFO<span>AUTO</span></div><div><b>Referencia principal de valuación</b><p>Registrá el valor consultado, la versión exacta y la fecha. La tabla no extrae precios automáticamente ni sustituye la consulta de la guía oficial.</p></div><a href={INFOAUTO_URL} target="_blank" rel="noreferrer">Abrir InfoAuto <ArrowUpRight size={14}/></a></div>
