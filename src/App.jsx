@@ -293,21 +293,54 @@ function App() {
   const go=id=>{const nextPath=pathForRoute(id);if(window.location.pathname!==nextPath)window.history.pushState({section:id},"",nextPath);setActive(id);setMenuOpen(false);setQuery("");setFilter("Todos");setSelected(null);setModal(null);};
   const pageAction=(label,fn,icon=Plus)=>{const Icon=icon;return <button className="button primary" onClick={fn}><Icon size={16}/>{label}</button>;};
   const openVehicle=(r)=>setSelected(r);
-  const renderHome=()=> <section className="page">
-    <div className="home-topline"><span className="eyebrow">PITLANE / OPERATIONS</span><span className="location-label">YERBA BUENA · TUCUMÁN · ARGENTINA</span></div>
-    <div className="home-hero"><div className="hero-copy"><div className="hero-tag"><Sparkles size={13}/> CENTRO DE OPERACIONES</div><h1>El criterio detrás<br/><em>de cada operación.</em></h1><p>Un espacio de trabajo para seleccionar, evaluar y comercializar vehículos con información clara y trazabilidad.</p><div className="hero-actions"><button className="button primary" onClick={()=>go("capture")}><Plus size={16}/> Nueva captación</button><button className="button secondary" onClick={()=>go("stock")}>Ver stock <ArrowUpRight size={15}/></button></div></div><div className="hero-visual"><VehicleArt compact/><div className="hero-coordinate">PITLANE · YERBA BUENA<br/>26°48' S · 65°19' O</div></div></div>
-    <div className="stats-row">
-      <button className="stat-card" onClick={()=>go("stock")}><span>STOCK PUBLICADO</span><strong>{published.filter(v=>field(v,"Estado del proceso")!=="Vendido").length.toString().padStart(2,"0")}</strong><small>Unidades visibles en catálogo</small><ArrowUpRight size={15}/></button>
-      <button className="stat-card" onClick={()=>go("cases")}><span>EXPEDIENTES ACTIVOS</span><strong>{activeCases.length.toString().padStart(2,"0")}</strong><small>Carpetas en proceso</small><ArrowUpRight size={15}/></button>
-      <button className="stat-card" onClick={()=>go("values")}><span>REFERENCIAS DE VALOR</span><strong>{data.market.length.toString().padStart(2,"0")}</strong><small>Consultas registradas</small><ArrowUpRight size={15}/></button>
-      <button className="stat-card" onClick={()=>{go("operations");setOperationTab("followup");}}><span>ACCIONES PENDIENTES</span><strong>{pendingTasks.length.toString().padStart(2,"0")}</strong><small>Seguimientos abiertos</small><ArrowUpRight size={15}/></button>
-    </div>
-    <div className="section-title"><div><span className="eyebrow">NAVEGACIÓN</span><h2>Áreas de trabajo</h2></div><span className="muted">Datos conectados al sistema operativo</span></div>
-    <div className="home-modules">
-      {nav.filter(n=>n.id!=="home").map(({id,label,icon:Icon,hint})=><button key={id} className={"module-link module-"+id} onClick={()=>go(id)}><span className="module-icon"><Icon size={19}/></span><span><b>{label}</b><small>{hint||({stock:"Inventario y unidades publicadas",values:"Guía de valores y comparables",cases:"Carpeta integral por vehículo",operations:"Clientes, tareas y documentación",capture:"Ingreso y evaluación inicial"}[id])}</small></span><ArrowUpRight size={16}/></button>)}
-    </div>
-    <div className="home-bottom"><div className="bottom-panel"><div className="panel-heading"><div><span className="eyebrow">PRÓXIMAS ACCIONES</span><h3>Seguimiento operativo</h3></div><button className="text-button" onClick={()=>go("operations")}>Ver todo <ArrowRight size={14}/></button></div>{pendingTasks.length?pendingTasks.slice(0,4).map(r=><div className="task-row" key={r.id}><span className="task-mark"/><div><b>{field(r,"Actividad")||"Actividad pendiente"}</b><small>{field(r,"Próxima acción")||field(r,"Resultado / detalle")||"Sin detalle"}</small></div><span className="task-date">{fmtDate(field(r,"Fecha límite"))}</span></div>):<div className="subtle-empty">No hay seguimientos pendientes registrados.</div>}</div><div className="bottom-panel source-panel"><span className="eyebrow">FUENTES DE INFORMACIÓN</span><h3>Una fuente para cada dato.</h3><div className="source-row"><Database size={15}/><span><b>Airtable</b><small>Expedientes y referencias</small></span><Pill tone="green">Conectado</Pill></div><div className="source-row"><BookOpen size={15}/><span><b>InfoAuto</b><small>Referencia de precios</small></span><Pill tone="amber">Carga consultada</Pill></div><div className="source-row"><ShieldCheck size={15}/><span><b>Google Sheets</b><small>Catálogo público existente</small></span><Pill tone="muted">Sincronización pendiente</Pill></div></div></div>
-  </section>;
+  const renderHome=()=> {
+    const now=new Date();
+    const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+    const dateLabel=now.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+    const taskDate=r=>String(field(r,"Fecha límite")||field(r,"Fecha y hora")||"").slice(0,10);
+    const scheduled=pendingTasks.filter(r=>taskDate(r)).sort((a,b)=>taskDate(a).localeCompare(taskDate(b)));
+    const todayTasks=scheduled.filter(r=>taskDate(r)===todayKey);
+    const upcomingTasks=scheduled.filter(r=>taskDate(r)>todayKey).slice(0,6);
+    const overdueTasks=scheduled.filter(r=>taskDate(r)<todayKey);
+    const channelCounts=["WhatsApp","Instagram","Facebook","Marketplace","Otro"].map(channel=>({channel,count:data.leads.filter(r=>String(field(r,"Origen")||"").toLowerCase().includes(channel.toLowerCase())).length}));
+    const totalLeads=data.leads.length;
+    const createTask=()=>{setOperationTab("followup");setModal({type:"generic",table:"followup",fields:["Actividad","Fecha y hora","Tipo","Canal","Resultado / detalle","Próxima acción","Fecha límite","Estado de tarea","Responsable"],title:"Agendar actividad"});};
+    const taskRow=r=><div className="agenda-row" key={r.id}><span className="agenda-marker"/><div className="agenda-copy"><b>{field(r,"Actividad")||"Actividad"}</b><small>{field(r,"Próxima acción")||field(r,"Resultado / detalle")||field(r,"Tipo")||"Sin detalle adicional"}</small></div><span className="agenda-time">{field(r,"Fecha y hora")?new Date(field(r,"Fecha y hora")).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):fmtDate(taskDate(r))}</span></div>;
+    return <section className="page home-workspace">
+      <div className="home-heading"><div><span className="eyebrow">PITLANE / CENTRO DE MANDO</span><h1>Buen día.</h1><p className="home-date"><CalendarDays size={15}/>{dateLabel}</p></div><div className="home-heading-actions"><button className="button secondary" onClick={()=>go("operations")}><CalendarDays size={15}/> Agenda</button><button className="button primary" onClick={createTask}><Plus size={16}/> Agendar actividad</button></div></div>
+      <div className="home-kpis">
+        <button className="home-kpi" onClick={()=>go("stock")}><span>STOCK ACTIVO</span><strong>{stockVehicles.length}</strong><small>Vehículos en cartera</small><CarFront/></button>
+        <button className="home-kpi" onClick={()=>go("cases")}><span>EXPEDIENTES ACTIVOS</span><strong>{activeCases.length}</strong><small>En proceso</small><ClipboardList/></button>
+        <button className="home-kpi" onClick={()=>{go("operations");setOperationTab("leads");}}><span>INTERESADOS REGISTRADOS</span><strong>{totalLeads}</strong><small>Personas, no mensajes</small><Users/></button>
+        <button className="home-kpi" onClick={()=>{go("operations");setOperationTab("followup");}}><span>ACTIVIDADES PENDIENTES</span><strong>{pendingTasks.length}</strong><small>{overdueTasks.length} vencidas</small><Clock3/></button>
+      </div>
+      <div className="home-main-grid">
+        <section className="home-panel agenda-panel">
+          <div className="home-panel-head"><div><span className="eyebrow">TU DÍA</span><h2>Agenda de hoy</h2><p>Compromisos y tareas programadas para esta fecha.</p></div><span className="agenda-date-chip">{now.toLocaleDateString("es-AR",{day:"2-digit",month:"short"})}</span></div>
+          {overdueTasks.length>0&&<div className="agenda-alert"><CircleAlert size={15}/>{overdueTasks.length} actividades vencidas <button onClick={()=>{go("operations");setOperationTab("followup");}}>Revisar</button></div>}
+          {todayTasks.length?todayTasks.map(taskRow):<div className="agenda-empty"><CalendarDays size={22}/><b>No tenés actividades agendadas para hoy.</b><span>Cuando programes una llamada, visita, sesión de fotos o tarea, va a aparecer acá.</span><button className="button secondary small" onClick={createTask}><Plus size={14}/> Agendar para hoy</button></div>}
+          <div className="agenda-footer"><button className="text-button" onClick={()=>{go("operations");setOperationTab("followup");}}>Ver todas las actividades <ArrowRight size={14}/></button></div>
+        </section>
+        <section className="home-panel upcoming-panel">
+          <div className="home-panel-head"><div><span className="eyebrow">CALENDARIO</span><h2>Próximas actividades</h2><p>Lo que ya coordinaste para los siguientes días.</p></div><button className="icon-action" onClick={()=>{go("operations");setOperationTab("followup");}} title="Abrir agenda"><ArrowUpRight size={16}/></button></div>
+          {upcomingTasks.length?upcomingTasks.map(r=><div className="upcoming-row" key={r.id}><div className="upcoming-date"><b>{new Date(taskDate(r)+"T12:00:00").toLocaleDateString("es-AR",{day:"2-digit"})}</b><small>{new Date(taskDate(r)+"T12:00:00").toLocaleDateString("es-AR",{month:"short"})}</small></div><div className="agenda-copy"><b>{field(r,"Actividad")||"Actividad"}</b><small>{field(r,"Próxima acción")||field(r,"Tipo")||"Actividad programada"}</small></div><span className="agenda-time">{field(r,"Fecha y hora")?new Date(field(r,"Fecha y hora")).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):""}</span></div>):<div className="upcoming-empty">Todavía no hay actividades futuras con fecha asignada.</div>}
+          <button className="button secondary small upcoming-add" onClick={createTask}><Plus size={14}/> Programar actividad</button>
+        </section>
+      </div>
+      <div className="home-lower-grid">
+        <section className="home-panel channels-panel"><div className="home-panel-head"><div><span className="eyebrow">ENTRADA COMERCIAL</span><h2>Interesados por origen</h2><p>Conteo de registros del módulo Interesados.</p></div><button className="text-button" onClick={()=>{go("operations");setOperationTab("leads");}}>Abrir <ArrowUpRight size={14}/></button></div>
+          {channelCounts.map(({channel,count})=><div className="channel-row" key={channel}><span>{channel}</span><div className="channel-track"><i style={{width:(totalLeads?Math.max(2,count/totalLeads*100):0)+"%"}}/></div><b>{count}</b></div>)}
+          <div className="channel-total"><span>Total de interesados registrados</span><b>{totalLeads}</b></div>
+        </section>
+        <section className="home-panel business-panel"><div className="home-panel-head"><div><span className="eyebrow">ESTADO DEL NEGOCIO</span><h2>Vista general</h2><p>Acceso directo a la información operativa.</p></div></div>
+          <button className="business-link" onClick={()=>go("stock")}><CarFront/><span><b>Stock</b><small>{stockVehicles.length} vehículos activos</small></span><ArrowUpRight/></button>
+          <button className="business-link" onClick={()=>go("cases")}><ClipboardList/><span><b>Expedientes</b><small>{activeCases.length} carpetas abiertas</small></span><ArrowUpRight/></button>
+          <button className="business-link" onClick={()=>go("inbox")}><Inbox/><span><b>Inbox</b><small>Mensajes y consultas</small></span><ArrowUpRight/></button>
+          <button className="business-link" onClick={()=>go("values")}><Gauge/><span><b>Valores</b><small>Referencias de mercado</small></span><ArrowUpRight/></button>
+        </section>
+      </div>
+    </section>;
+  };
 
   const renderStock=()=> <section className="page">
     <PageHeader eyebrow="INVENTARIO / UNIDADES" title="Stock" description="Vista interna de todas las unidades activas: en evaluación, aprobadas y publicadas." action={pageAction("Nuevo expediente",()=>go("capture"))}/>
