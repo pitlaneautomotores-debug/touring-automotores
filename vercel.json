@@ -2,26 +2,21 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
-  "rewrites": [
+  "routes": [
     {
-      "source": "/workspace",
-      "destination": "/index.html"
+      "src": "^/workspace(?:/.*)?$",
+      "dest": "/index.html"
     },
     {
-      "source": "/workspace/:path*",
-      "destination": "/index.html"
+      "src": "^/captacion(?:\\.html)?$",
+      "dest": "/index.html"
     },
     {
-      "source": "/captacion",
-      "destination": "/index.html"
+      "src": "^/inbox$",
+      "dest": "/index.html"
     },
     {
-      "source": "/captacion.html",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/inbox",
-      "destination": "/index.html"
+      "handle": "filesystem"
     }
   ]
 }
