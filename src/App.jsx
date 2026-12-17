@@ -206,10 +206,8 @@ function App() {
       const existing=(data.documents||[]).find(r=>field(r,"Documento / consulta")===label&&field(r,"Tipo")===kind&&(field(r,"Vehículo")||[]).includes(vehicle.id));
       let recordId=existing?.id;
       if(!recordId){
-        const created=await api("documents","POST",{"Documento / consulta":label,"Tipo":kind,"Estado":"Recibido","Fecha de recepción":new Date().toISOString().slice(0,10),"Vehículo":[vehicle.id]});
+        const created=await api("documents","POST",{"Documento / consulta":label,"Tipo":kind,"Estado":"Pendiente","Vehículo":[vehicle.id]});
         recordId=created.record?.id;
-      } else {
-        await api("documents","PATCH",{"Estado":"Recibido","Fecha de recepción":new Date().toISOString().slice(0,10)},recordId);
       }
       if(!recordId)throw new Error("No se pudo crear el registro documental.");
       const buffer=await file.arrayBuffer();
@@ -217,6 +215,7 @@ function App() {
       const response=await fetch("/api/vehicle-document",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({documentRecordId:recordId,filename:file.name,contentType:file.type||"application/octet-stream",file:btoa(binary)})});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"No se pudo adjuntar el documento.");
+      await api("documents","PATCH",{"Estado":"Recibido","Fecha de recepción":new Date().toISOString().slice(0,10)},recordId);
       await refresh();
       notify("Documento adjuntado. Estado actualizado a Recibido.");
     }catch(error){await refresh();notify(error.message||"No se pudo cargar el documento.");}
