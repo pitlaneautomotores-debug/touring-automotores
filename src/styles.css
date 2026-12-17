@@ -242,3 +242,26 @@ body{background:var(--bg);color:var(--text)}
 .business-link small{font-size:9px;color:var(--muted)}
 @media(max-width:950px){.home-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.home-main-grid,.home-lower-grid{grid-template-columns:1fr}}
 @media(max-width:620px){.home-workspace{padding:22px 13px 90px}.home-heading{align-items:flex-start;flex-direction:column;margin-bottom:19px}.home-heading-actions{width:100%}.home-heading-actions .button{flex:1}.home-kpis{gap:8px}.home-kpi{min-height:108px;padding:13px}.home-kpi strong{font-size:25px}.home-kpi>span{font-size:8px}.home-panel{padding:16px}.home-panel-head h2{font-size:17px}.channel-row{grid-template-columns:76px minmax(30px,1fr) 20px;gap:7px}}
+
+
+/* PITLANE · correcciones de flujo */
+.dollar-strip{display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:13px 17px;margin:0 0 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.dollar-strip>div:first-child{display:grid;gap:4px;min-width:190px;margin-right:auto}
+.dollar-strip>div:first-child small,.dollar-loading{font-size:10px;color:var(--muted)}
+.dollar-quote{display:grid;gap:3px;min-width:105px;padding-left:18px;border-left:1px solid var(--line)}
+.dollar-quote span{font-size:9px;letter-spacing:.8px;color:var(--muted);text-transform:uppercase}
+.dollar-quote b{font:650 17px Manrope;color:var(--text);font-variant-numeric:tabular-nums}
+.dollar-quote small{font-size:9px;color:var(--muted)}
+.stock-preview{max-width:680px}
+.stock-preview-hero{height:220px;display:grid;place-items:center;background:var(--panel2);overflow:hidden}
+.stock-preview-hero>img{width:100%;height:100%;object-fit:cover}
+.stock-preview-hero .vehicle-art{width:100%;height:100%}
+.stock-preview-content{padding:24px 28px 28px}
+.stock-preview-content h1{font:650 27px Manrope;color:var(--text);margin:8px 0 5px}
+.stock-preview-content>p{font-size:12px;color:var(--muted);margin:0}
+.stock-preview-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:22px 0}
+.stock-preview-specs>div{display:flex;justify-content:space-between;gap:10px;padding:11px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:9px}
+.stock-preview-specs span{font-size:10px;color:var(--muted)}
+.stock-preview-specs b{font-size:11px;color:var(--text);text-align:right}
+.stock-preview-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:17px;border-top:1px solid var(--line)}
+@media(max-width:620px){.dollar-strip{gap:13px}.dollar-strip>div:first-child{width:100%}.dollar-quote{padding-left:0;border-left:0}.stock-preview-content{padding:20px 16px}.stock-preview-specs{gap:7px}.stock-preview-specs>div{padding:9px}.stock-preview-footer{align-items:flex-start;flex-direction:column}.stock-preview-footer .button{width:100%;justify-content:center}}
