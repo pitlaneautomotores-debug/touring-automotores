@@ -98,6 +98,12 @@ function App() {
   const [operationTab,setOperationTab]=useState("followup");
   const [theme,setTheme]=useState(()=>{try{return localStorage.getItem("pitlane-theme")==="light"?"light":"dark";}catch{return "dark";}});
   const [globalSearch,setGlobalSearch]=useState("");
+  const [valumotorQuery,setValumotorQuery]=useState("");
+  const [valumotorResults,setValumotorResults]=useState([]);
+  const [valumotorLoading,setValumotorLoading]=useState(false);
+  const [valumotorError,setValumotorError]=useState("");
+  const [valumotorRaw,setValumotorRaw]=useState(null);
+
 
   useEffect(()=>{let live=true;fetch("/api/session",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(live)setAuthenticated(Boolean(d.authenticated));}).catch(()=>{if(live)setAuthError("No se pudo comprobar la sesión.");}).finally(()=>{if(live)setChecking(false);});return()=>{live=false;};},[]);
   useEffect(()=>{if(authenticated)refresh();},[authenticated]);
@@ -116,6 +122,30 @@ function App() {
   async function signIn(e){e.preventDefault();setBusy(true);setAuthError("");try{const r=await fetch("/api/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});const d=await r.json();if(!r.ok)throw new Error(d.error||"No se pudo ingresar.");const s=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});if(!(await s.json()).authenticated)throw new Error("La sesión no quedó guardada.");setAuthenticated(true);setPassword("");}catch(e){setAuthError(e.message);}finally{setBusy(false);}}
   async function signOut(){try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"});}finally{setAuthenticated(false);setData(emptyData);setActive("home");}}
   async function save(table,fields,recordId=null){setSaving(true);try{await api(table,recordId?"PATCH":"POST",fields,recordId);await refresh();setModal(null);notify(recordId?"Cambios guardados":"Registro creado");return true;}catch(e){notify(e.message);return false;}finally{setSaving(false);}}
+
+  async function searchValumotor(e){
+    e?.preventDefault?.();
+    const q=valumotorQuery.trim();
+    if(q.length<2){setValumotorError("Ingresá al menos dos caracteres.");return;}
+    setValumotorLoading(true);setValumotorError("");setValumotorResults([]);setValumotorRaw(null);
+    try{
+      const response=await fetch("/api/valumotor?action=search&q="+encodeURIComponent(q),{credentials:"same-origin",cache:"no-store"});
+      const body=await response.json();
+      if(!response.ok)throw new Error(body.error||"No se pudo consultar Valumotor.");
+      const payload=body.data??body;
+      const rows=Array.isArray(payload)?payload:(payload.results||payload.resultados||payload.items||payload.data||payload.versions||payload.versiones||[]);
+      setValumotorResults(Array.isArray(rows)?rows:[]);
+      setValumotorRaw(payload);
+      if(!Array.isArray(rows)||!rows.length)setValumotorError("La API respondió, pero no devolvió coincidencias para esa búsqueda.");
+    }catch(error){setValumotorError(error.message||"Error de conexión con Valumotor.");}
+    finally{setValumotorLoading(false);}
+  }
+  function valumotorLabel(item){
+    return item.version||item.nombre||item.name||item.label||item.descripcion||item.modelo||("Versión "+(item.id||""));
+  }
+  function valumotorDetail(item){
+    return [item.marca,item.modelo,item.version,item.anio||item.año].filter(Boolean).join(" · ")||item.descripcion||item.slug||"Coincidencia del catálogo";
+  }
   const vehicles=data.vehicles;
   const published=vehicles.filter(v=>["Publicado","En negociación","Reservado","Vendido"].includes(field(v,"Estado del proceso")));
   const activeCases=vehicles.filter(v=>!["Entregado / cerrado","No captado"].includes(field(v,"Estado del proceso")));
@@ -157,6 +187,15 @@ function App() {
 
   const renderValues=()=> <section className="page">
     <PageHeader eyebrow="INTELIGENCIA DE MERCADO" title="Valores de referencia" description="Base general de precios por marca, modelo, versión y año. Cada registro conserva fuente y fecha de consulta." action={<div className="action-group"><button className="button secondary" onClick={()=>document.getElementById("values-csv")?.click()}><Upload size={15}/> Importar CSV</button>{pageAction("Agregar valor",()=>setModal({type:"value"}))}<input id="values-csv" type="file" accept=".csv,text/csv" hidden onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const rows=parseCsv(await file.text());let done=0;for(const r of rows){const ref=r.referencia||[r.marca,r.modelo,r.version,r.ano||r.año].filter(Boolean).join(" ");const price=parseNumber(r.precio||r.valor||r.precio_referencia);if(!ref||!price)continue;const source=(r.fuente||"infoauto").toLowerCase().includes("infoauto")?"Otro":r.fuente||"Otro";await api("market","POST",{"Referencia":(source==="Otro"?"InfoAuto | ":"")+ref,"Fuente":source,"URL":r.url||INFOAUTO_URL,"Precio publicado":price,"Año":parseNumber(r.ano||r.año),"Kilometraje":parseNumber(r.kilometraje||r.km),"Fecha de consulta":r.fecha||new Date().toISOString().slice(0,10),"Comparabilidad / diferencias":r.diferencias||"","Observaciones":r.observaciones||"Fuente de referencia: "+(r.fuente||"InfoAuto")});done++;}await refresh();notify(done+" referencias importadas");}catch(err){notify("No se pudo importar: "+err.message);}finally{e.target.value="";}}}/></div>}/>
+
+    <div className="vm-search-panel">
+      <div className="vm-panel-heading"><div><span className="eyebrow">CONSULTA AUTOMÁTICA</span><h2>Valumotor <span>API</span></h2><p>Buscá marca, modelo o versión y consultá la referencia de precios disponible.</p></div><a className="button secondary small" href="https://valumotor.com/" target="_blank" rel="noreferrer">Abrir Valumotor <ArrowUpRight size={14}/></a></div>
+      <form className="vm-search-form" onSubmit={searchValumotor}><div className="search-box"><Search size={16}/><input value={valumotorQuery} onChange={e=>setValumotorQuery(e.target.value)} placeholder="Ej.: Ford Ranger XL 4x4" aria-label="Buscar en Valumotor"/></div><button className="button primary" disabled={valumotorLoading}>{valumotorLoading?"Consultando…":"Consultar precios"} <ArrowRight size={15}/></button></form>
+      {valumotorError&&<div className="vm-message">{valumotorError}{valumotorError.toLowerCase().includes("api key")||valumotorError.toLowerCase().includes("configur")?<a href="https://valumotor.com/" target="_blank" rel="noreferrer">Crear API key gratuita <ArrowUpRight size={13}/></a>:null}</div>}
+      {valumotorResults.length>0&&<div className="vm-results"><div className="vm-results-head"><b>{valumotorResults.length} coincidencias</b><span>Datos devueltos por Valumotor</span></div>{valumotorResults.slice(0,12).map((item,index)=><div className="vm-result" key={item.id||item.version_id||index}><div><b>{valumotorLabel(item)}</b><small>{valumotorDetail(item)}</small></div><span className="vm-result-id">{item.id||item.version_id||"CATÁLOGO"}</span></div>)}</div>}
+      {valumotorRaw&&!valumotorResults.length&&<details className="vm-raw"><summary>Ver respuesta técnica</summary><pre>{JSON.stringify(valumotorRaw,null,2)}</pre></details>}
+      <div className="vm-disclaimer">La referencia es un precio de lista orientativo, no una tasación del estado particular de la unidad. Se conserva la moneda y la fecha informada por la fuente.</div>
+    </div>
     <div className="infoauto-banner"><div className="infoauto-logo">INFO<span>AUTO</span></div><div><b>Referencia principal de valuación</b><p>Registrá el valor consultado, la versión exacta y la fecha. La tabla no extrae precios automáticamente ni sustituye la consulta de la guía oficial.</p></div><a href={INFOAUTO_URL} target="_blank" rel="noreferrer">Abrir InfoAuto <ArrowUpRight size={14}/></a></div>
     <div className="values-metrics"><div><span>REFERENCIAS REGISTRADAS</span><strong>{data.market.length}</strong></div><div><span>FUENTE INFOAUTO</span><strong>{data.market.filter(r=>String(field(r,"Referencia")).toLowerCase().startsWith("infoauto")).length}</strong></div><div><span>ÚLTIMA CONSULTA</span><strong>{data.market.length?fmtDate([...data.market].sort((a,b)=>String(field(b,"Fecha de consulta")).localeCompare(String(field(a,"Fecha de consulta"))))[0]&&field([...data.market].sort((a,b)=>String(field(b,"Fecha de consulta")).localeCompare(String(field(a,"Fecha de consulta"))))[0],"Fecha de consulta")):"—"}</strong></div></div>
     <div className="table-panel"><div className="table-toolbar"><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar marca, modelo, versión…"/></div><span className="count-label">{filteredValues.length} resultados</span></div>
