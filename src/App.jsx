@@ -1,124 +1,260 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowUpRight, Bell, CarFront, CheckCircle2, ChevronDown,
-  ChevronLeft, CircleHelp, FileText, Inbox, LayoutDashboard, LockKeyhole,
-  Menu, Plus, Settings2, Sparkles, Users, LogOut
+  Activity, ArrowDownUp, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell,
+  BookOpen, CalendarDays, CarFront, Check, CheckCircle2, ChevronDown, ChevronLeft,
+  ChevronRight, CircleAlert, ClipboardList, Clock3, Database, FileText, Filter,
+  Gauge, Grid2X2, ImagePlus, Inbox, LayoutDashboard, ListFilter, LockKeyhole,
+  LogOut, Menu, MoreHorizontal, Plus, Search, Settings2, ShieldCheck, SlidersHorizontal,
+  Sparkles, Upload, Users, X, Zap
 } from "lucide-react";
 
-const modules = [
-  { id: "home", label: "Inicio", icon: LayoutDashboard },
-  { id: "inbox", label: "Inbox", icon: Inbox, note: "WhatsApp · Instagram · Messenger" },
-  { id: "cases", label: "Expedientes", icon: CarFront, note: "Captación y carpeta del vehículo" },
-  { id: "operations", label: "Operación", icon: Activity, note: "Clientes · seguimiento · documentos" },
-  { id: "capture", label: "Captación", icon: Plus, note: "Ingreso inicial de vehículos" },
+const API = "/api/data";
+const INFOAUTO_URL = "https://www.infoauto.com.ar/";
+const nav = [
+  { id: "home", label: "Inicio", icon: LayoutDashboard, group: "workspace" },
+  { id: "inbox", label: "Inbox", icon: Inbox, group: "workspace", hint: "Mensajes multicanal" },
+  { id: "stock", label: "Stock", icon: CarFront, group: "inventory" },
+  { id: "values", label: "Valores", icon: Gauge, group: "inventory" },
+  { id: "cases", label: "Expedientes", icon: ClipboardList, group: "management" },
+  { id: "operations", label: "Operación", icon: Activity, group: "management" },
+  { id: "capture", label: "Captación", icon: Plus, group: "management" },
 ];
-const links = { inbox: "/inbox", cases: "/workspace", capture: "/captacion.html" };
+const emptyData = { vehicles: [], inspections: [], documents: [], followup: [], leads: [], market: [], clients: [], operations: [], history: [] };
+const statusOptions = ["Contacto inicial","Inspección pendiente","En evaluación","Propuesta comercial","Pendiente de firma","Captación aprobada","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","No captado","Pausado"];
+const money = n => n == null || n === "" ? "—" : new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0}).format(Number(n)||0);
+const fmtDate = v => v ? new Date(v+"T12:00:00").toLocaleDateString("es-AR",{day:"2-digit",month:"short",year:"numeric"}) : "—";
+const field = (r,k) => r?.fields?.[k] ?? "";
+const recTitle = r => field(r,"Expediente") || [field(r,"Marca"),field(r,"Modelo")].filter(Boolean).join(" ") || "Expediente";
+const statusTone = s => /Publicado|Captación aprobada|Entregado|Completada|Recibido/i.test(s) ? "green" : /Reservado|Evaluación|Pendiente|Propuesta|Inspección/i.test(s) ? "amber" : /No captado|Vencido|Pausado/i.test(s) ? "red" : "muted";
+const safeText = v => String(v ?? "").trim();
+const parseNumber = v => v === "" || v == null ? undefined : Number(String(v).replace(/[^\d.-]/g,""));
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-function App() {
-  const [active, setActive] = useState("home");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [authenticated, setAuthenticated] = useState(false);
-  const [checking, setChecking] = useState(true);
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    fetch("/api/session", { credentials: "same-origin", cache: "no-store" })
-      .then(r => r.json())
-      .then(data => { if (live) setAuthenticated(Boolean(data.authenticated)); })
-      .catch(() => { if (live) setError("No se pudo comprobar la sesión."); })
-      .finally(() => { if (live) setChecking(false); });
-    return () => { live = false; };
-  }, []);
-
-  async function signIn(e) {
-    e.preventDefault(); setBusy(true); setError("");
-    try {
-      const response = await fetch("/api/login", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "No se pudo iniciar sesión.");
-      const verify = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
-      const session = await verify.json();
-      if (!session.authenticated) throw new Error("La sesión no quedó guardada. Revisá la configuración del acceso.");
-      setAuthenticated(true); setPassword("");
-    } catch (e) { setError(e.message || "Error de acceso."); }
-    finally { setBusy(false); }
-  }
-
-  async function signOut() {
-    try { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); }
-    finally { setAuthenticated(false); setActive("home"); }
-  }
-
-  if (checking) return <div className="auth-screen"><div className="auth-card"><div className="brand-mark">P</div><div className="auth-loading">Preparando tu espacio de trabajo…</div></div></div>;
-  if (!authenticated) return <div className="auth-screen">
-    <form className="auth-card" onSubmit={signIn}>
-      <div className="auth-brand"><div className="brand-mark">P</div><span className="brand-word">PITLANE</span></div>
-      <span className="eyebrow">ESPACIO PRIVADO</span>
-      <h1>Todo listo para trabajar.</h1>
-      <p>Ingresá una vez para acceder a las áreas de trabajo de Pitlane.</p>
-      <label htmlFor="workspace-password">Contraseña de acceso</label>
-      <input id="workspace-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Ingresar contraseña" required autoFocus />
-      {error && <div className="auth-error">{error}</div>}
-      <button className="auth-submit" disabled={busy}>{busy ? "Ingresando…" : "Entrar al workspace"} <ArrowUpRight size={16}/></button>
-      <div className="auth-foot"><LockKeyhole size={13}/> Sesión privada · acceso unificado</div>
-    </form>
+async function api(table, method="GET", fields=null, recordId=null) {
+  const url = API + "?table=" + encodeURIComponent(table);
+  const options = { method, credentials:"same-origin", headers:{"Content-Type":"application/json"} };
+  if (method !== "GET") options.body = JSON.stringify({ fields, recordId });
+  const response = await fetch(url,options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || "No se pudo completar la operación.");
+  return body;
+}
+function parseCsv(text) {
+  const rows=[]; let row=[], cell="", quoted=false;
+  for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){cell+='"';i++;}else if(c==='"'){quoted=!quoted;}else if((c===","||c===";"||c==="\t")&&!quoted){row.push(cell.trim());cell="";}else if((c==="\n"||c==="\r")&&!quoted){if(cell||row.length){row.push(cell.trim());rows.push(row);}cell="";row=[];if(c==="\r"&&n==="\n")i++;}else cell+=c;}
+  if(cell||row.length){row.push(cell.trim());rows.push(row);}
+  if(!rows.length)return [];
+  const headers=rows.shift().map(h=>h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim());
+  return rows.filter(r=>r.some(Boolean)).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??""])));
+}
+function VehicleArt({compact=false}) {
+  return <div className={"vehicle-art"+(compact?" compact":"")} aria-hidden="true">
+    <div className="art-glow"/><svg viewBox="0 0 620 230" role="presentation">
+      <path d="M88 151l24-42c7-13 19-22 34-25l86-18c17-4 33-3 49 4l63 28 102 7c22 2 40 14 51 32l21 35c5 8 2 18-7 22l-20 8H114l-27-15c-10-6-13-24 1-36z" fill="url(#body)" stroke="#c6d0d8" strokeOpacity=".55" strokeWidth="2"/>
+      <path d="M164 111l76-17c12-3 23-2 35 3l56 27H145z" fill="#26323d" stroke="#7e8b95" strokeOpacity=".5"/>
+      <path d="M347 126l-24-27 119 8c16 1 29 9 39 22z" fill="#26323d" stroke="#7e8b95" strokeOpacity=".5"/>
+      <path d="M110 150h410" stroke="#f4f7fa" strokeOpacity=".3" strokeWidth="2"/>
+      <path d="M90 158l-12 11 1 18 35 8 10-26zM512 155l22 11 4 19-38 8-9-25z" fill="#dce4e9"/>
+      <circle cx="176" cy="187" r="30" fill="#111820" stroke="#84919a" strokeWidth="4"/><circle cx="176" cy="187" r="13" fill="#66737d"/>
+      <circle cx="444" cy="187" r="30" fill="#111820" stroke="#84919a" strokeWidth="4"/><circle cx="444" cy="187" r="13" fill="#66737d"/>
+      <defs><linearGradient id="body" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e1e7eb"/><stop offset=".42" stopColor="#788894"/><stop offset="1" stopColor="#26343f"/></linearGradient></defs>
+    </svg>
+    <span className="art-caption">PITLANE · VEHICLE PROFILE</span>
   </div>;
+}
+function Pill({children,tone="muted"}) { return <span className={"pill "+tone}><i/>{children}</span>; }
+function PageHeader({eyebrow,title,description,action}) {
+  return <div className="page-header"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1>{description&&<p>{description}</p>}</div>{action&&<div className="header-action">{action}</div>}</div>;
+}
+function EmptyState({icon:Icon=Database,title,description,action}) {
+  return <div className="empty-state"><div className="empty-icon"><Icon size={22}/></div><h3>{title}</h3><p>{description}</p>{action}</div>;
+}
+function Field({label,children,wide=false,hint}) {
+  return <label className={"form-field"+(wide?" wide":"")}><span>{label}</span>{children}{hint&&<small>{hint}</small>}</label>;
+}
+function Input({label,value,onChange,type="text",placeholder="",wide=false,required=false,step}) {
+  return <Field label={label} wide={wide}><input type={type} value={value??""} onChange={e=>onChange(e.target.value)} placeholder={placeholder} required={required} step={step}/></Field>;
+}
+function Select({label,value,onChange,options,wide=false}) {
+  return <Field label={label} wide={wide}><select value={value??""} onChange={e=>onChange(e.target.value)}><option value="">Seleccionar…</option>{options.map(o=><option key={o} value={o}>{o}</option>)}</select></Field>;
+}
+function App() {
+  const [active,setActive]=useState("home");
+  const [menuOpen,setMenuOpen]=useState(false);
+  const [authenticated,setAuthenticated]=useState(false);
+  const [checking,setChecking]=useState(true);
+  const [password,setPassword]=useState("");
+  const [authError,setAuthError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [data,setData]=useState(emptyData);
+  const [loading,setLoading]=useState(false);
+  const [loadError,setLoadError]=useState("");
+  const [toast,setToast]=useState("");
+  const [query,setQuery]=useState("");
+  const [filter,setFilter]=useState("Todos");
+  const [selected,setSelected]=useState(null);
+  const [modal,setModal]=useState(null);
+  const [saving,setSaving]=useState(false);
+  const [operationTab,setOperationTab]=useState("followup");
 
-  const activeModule = modules.find(m => m.id === active);
-  const openModule = id => setActive(id);
-  return <div className="app-shell">
-    <aside className={`sidebar ${sidebarOpen ? "" : "sidebar-closed"}`}>
-      <div className="brand-row"><div className="brand-mark">P</div><span className="brand-word">PITLANE</span><button className="icon-button sidebar-collapse" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú"><ChevronLeft size={17}/></button></div>
-      <div className="workspace-switch"><span className="workspace-avatar">PL</span><span className="workspace-copy"><b>Pitlane</b><small>Workspace privado</small></span><ChevronDown size={15}/></div>
-      <div className="nav-label">ESPACIO DE TRABAJO</div>
-      <nav className="main-nav">{modules.map(({id,label,icon:Icon,note}) => <button key={id} className={`nav-item ${active===id?"selected":""}`} onClick={() => openModule(id)} title={note||label}><Icon size={17}/><span>{label}</span>{id==="inbox"&&<i className="nav-indicator"/>}</button>)}</nav>
-      <div className="nav-label nav-label-spaced">GESTIÓN</div>
-      <button className={`nav-item ${active==="operations"?"selected":""}`} onClick={() => openModule("operations")}><Users size={17}/><span>Clientes</span></button>
-      <button className={`nav-item ${active==="operations"?"selected":""}`} onClick={() => openModule("operations")}><CheckCircle2 size={17}/><span>Seguimiento</span></button>
-      <button className={`nav-item ${active==="operations"?"selected":""}`} onClick={() => openModule("operations")}><FileText size={17}/><span>Documentos</span></button>
-      <div className="sidebar-bottom">
-        <button className="nav-item" onClick={signOut}><LogOut size={17}/><span>Cerrar sesión</span></button>
-        <div className="profile-row"><div className="profile-avatar">P</div><div><b>Administrador</b><small>Pitlane · sesión activa</small></div></div>
-      </div>
+  useEffect(()=>{let live=true;fetch("/api/session",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(live)setAuthenticated(Boolean(d.authenticated));}).catch(()=>{if(live)setAuthError("No se pudo comprobar la sesión.");}).finally(()=>{if(live)setChecking(false);});return()=>{live=false;};},[]);
+  useEffect(()=>{if(authenticated)refresh();},[authenticated]);
+  async function refresh() {
+    setLoading(true);setLoadError("");
+    const keys=Object.keys(emptyData);
+    const results=await Promise.all(keys.map(async key=>{try{const r=await api(key);return [key,r.records||null];}catch(e){return [key,e.message];}}));
+    const next={...emptyData};const errors=[];
+    results.forEach(([key,value])=>{if(Array.isArray(value))next[key]=value;else errors.push(key+": "+value);});
+    setData(next);if(errors.length)setLoadError(errors.join(" · "));
+    setLoading(false);
+  }
+  function notify(message){setToast(message);window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),3000);}
+  async function signIn(e){e.preventDefault();setBusy(true);setAuthError("");try{const r=await fetch("/api/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});const d=await r.json();if(!r.ok)throw new Error(d.error||"No se pudo ingresar.");const s=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});if(!(await s.json()).authenticated)throw new Error("La sesión no quedó guardada.");setAuthenticated(true);setPassword("");}catch(e){setAuthError(e.message);}finally{setBusy(false);}}
+  async function signOut(){try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"});}finally{setAuthenticated(false);setData(emptyData);setActive("home");}}
+  async function save(table,fields,recordId=null){setSaving(true);try{await api(table,recordId?"PATCH":"POST",fields,recordId);await refresh();setModal(null);notify(recordId?"Cambios guardados":"Registro creado");return true;}catch(e){notify(e.message);return false;}finally{setSaving(false);}}
+  const vehicles=data.vehicles;
+  const published=vehicles.filter(v=>["Publicado","Reservado","Vendido"].includes(field(v,"Estado del proceso")));
+  const activeCases=vehicles.filter(v=>!["Entregado / cerrado","No captado"].includes(field(v,"Estado del proceso")));
+  const pendingTasks=data.followup.filter(r=>!["Completada","Hecha","Cerrada","Cancelada"].includes(field(r,"Estado de tarea")));
+  const currentNav=nav.find(n=>n.id===active);
+  const photoFor=id=>{const found=data.inspections.find(r=>{const linked=field(r,"Vehículo");return Array.isArray(linked)&&linked.some(x=>(typeof x==="string"?x:x.id)===id)&&Array.isArray(field(r,"Foto / evidencia"))&&field(r,"Foto / evidencia").length;});return found?field(found,"Foto / evidencia")[0]?.url:null;};
+  const filteredCases=useMemo(()=>vehicles.filter(v=>{const hay=[...Object.values(v.fields||{})].map(x=>typeof x==="object"?JSON.stringify(x):String(x)).join(" ").toLowerCase();const q=query.toLowerCase();return (!q||hay.includes(q))&&(filter==="Todos"||field(v,"Estado del proceso")===filter);}),[vehicles,query,filter]);
+  const filteredValues=useMemo(()=>data.market.filter(r=>{const q=query.toLowerCase();const hay=Object.values(r.fields||{}).map(x=>String(x??"")).join(" ").toLowerCase();return !q||hay.includes(q);}),[data.market,query]);
+
+  if(checking)return <div className="auth-screen"><div className="auth-card"><div className="brand-lockup"><span className="brand-mark">P</span><b>PITLANE</b></div><div className="loading-line"><span/> Preparando el espacio de trabajo</div></div></div>;
+  if(!authenticated)return <div className="auth-screen"><form className="auth-card" onSubmit={signIn}><div className="brand-lockup"><span className="brand-mark">P</span><b>PITLANE</b></div><div className="eyebrow">OPERATIONS · PRIVATE ACCESS</div><h1>Acceso al workspace</h1><p>Una sesión para expedientes, stock, valores y operación.</p><Field label="Contraseña de acceso"><input type="password" autoComplete="current-password" autoFocus value={password} onChange={e=>setPassword(e.target.value)} placeholder="Ingresar contraseña" required/></Field>{authError&&<div className="inline-error">{authError}</div>}<button className="button primary full" disabled={busy}>{busy?"Ingresando…":"Entrar al workspace"}<ArrowRight size={16}/></button><div className="auth-foot"><LockKeyhole size={13}/> Acceso privado · sesión unificada</div></form></div>;
+
+  const go=id=>{setActive(id);setMenuOpen(false);setQuery("");setFilter("Todos");setSelected(null);setModal(null);};
+  const pageAction=(label,fn,icon=Plus)=><button className="button primary" onClick={fn}><icon size={16}/>{label}</button>;
+  const openVehicle=(r)=>setSelected(r);
+  const renderHome=()=> <section className="page">
+    <div className="home-topline"><span className="eyebrow">PITLANE / OPERATIONS</span><span className="location-label">YERBA BUENA · TUCUMÁN · ARGENTINA</span></div>
+    <div className="home-hero"><div className="hero-copy"><div className="hero-tag"><Sparkles size={13}/> CENTRO DE OPERACIONES</div><h1>El criterio detrás<br/><em>de cada operación.</em></h1><p>Un espacio de trabajo para seleccionar, evaluar y comercializar vehículos con información clara y trazabilidad.</p><div className="hero-actions"><button className="button primary" onClick={()=>go("capture")}><Plus size={16}/> Nueva captación</button><button className="button secondary" onClick={()=>go("stock")}>Ver stock <ArrowUpRight size={15}/></button></div></div><div className="hero-visual"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit orbit-c"/><div className="hero-monogram">P<span>.</span></div><div className="hero-coordinate">26°48' S<br/>65°19' O</div></div></div>
+    <div className="stats-row">
+      <button className="stat-card" onClick={()=>go("stock")}><span>STOCK PUBLICADO</span><strong>{published.filter(v=>field(v,"Estado del proceso")!=="Vendido").length.toString().padStart(2,"0")}</strong><small>Unidades visibles en catálogo</small><ArrowUpRight size={15}/></button>
+      <button className="stat-card" onClick={()=>go("cases")}><span>EXPEDIENTES ACTIVOS</span><strong>{activeCases.length.toString().padStart(2,"0")}</strong><small>Carpetas en proceso</small><ArrowUpRight size={15}/></button>
+      <button className="stat-card" onClick={()=>go("values")}><span>REFERENCIAS DE VALOR</span><strong>{data.market.length.toString().padStart(2,"0")}</strong><small>Consultas registradas</small><ArrowUpRight size={15}/></button>
+      <button className="stat-card" onClick={()=>{go("operations");setOperationTab("followup");}}><span>ACCIONES PENDIENTES</span><strong>{pendingTasks.length.toString().padStart(2,"0")}</strong><small>Seguimientos abiertos</small><ArrowUpRight size={15}/></button>
+    </div>
+    <div className="section-title"><div><span className="eyebrow">NAVEGACIÓN</span><h2>Áreas de trabajo</h2></div><span className="muted">Datos conectados al sistema operativo</span></div>
+    <div className="home-modules">
+      {nav.filter(n=>n.id!=="home").map(({id,label,icon:Icon,hint})=><button key={id} className="module-link" onClick={()=>go(id)}><span className="module-icon"><Icon size={19}/></span><span><b>{label}</b><small>{hint||({stock:"Inventario y unidades publicadas",values:"Guía de valores y comparables",cases:"Carpeta integral por vehículo",operations:"Clientes, tareas y documentación",capture:"Ingreso y evaluación inicial"}[id])}</small></span><ArrowUpRight size={16}/></button>)}
+    </div>
+    <div className="home-bottom"><div className="bottom-panel"><div className="panel-heading"><div><span className="eyebrow">PRÓXIMAS ACCIONES</span><h3>Seguimiento operativo</h3></div><button className="text-button" onClick={()=>go("operations")}>Ver todo <ArrowRight size={14}/></button></div>{pendingTasks.length?pendingTasks.slice(0,4).map(r=><div className="task-row" key={r.id}><span className="task-mark"/><div><b>{field(r,"Actividad")||"Actividad pendiente"}</b><small>{field(r,"Próxima acción")||field(r,"Resultado / detalle")||"Sin detalle"}</small></div><span className="task-date">{fmtDate(field(r,"Fecha límite"))}</span></div>):<div className="subtle-empty">No hay seguimientos pendientes registrados.</div>}</div><div className="bottom-panel source-panel"><span className="eyebrow">FUENTES DE INFORMACIÓN</span><h3>Una fuente para cada dato.</h3><div className="source-row"><Database size={15}/><span><b>Airtable</b><small>Expedientes y referencias</small></span><Pill tone="green">Conectado</Pill></div><div className="source-row"><BookOpen size={15}/><span><b>InfoAuto</b><small>Referencia de precios</small></span><Pill tone="amber">Carga consultada</Pill></div><div className="source-row"><ShieldCheck size={15}/><span><b>Google Sheets</b><small>Catálogo público existente</small></span><Pill tone="muted">Sincronización pendiente</Pill></div></div></div>
+  </section>;
+
+  const renderStock=()=> <section className="page">
+    <PageHeader eyebrow="INVENTARIO / CATÁLOGO" title="Stock" description="Unidades autorizadas para comercialización. Cada ficha prioriza fotografía, versión y estado." action={pageAction("Nuevo expediente",()=>go("capture"))}/>
+    <div className="stock-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar marca, modelo o versión…"/></div><span className="count-label">{published.length} unidades en catálogo</span></div>
+    {published.length? <div className="stock-grid">{published.filter(v=>{const q=query.toLowerCase();return !q||[field(v,"Marca"),field(v,"Modelo"),field(v,"Versión")].join(" ").toLowerCase().includes(q);}).map(v=>{const photo=photoFor(v.id);return <button className="stock-card" key={v.id} onClick={()=>openVehicle(v)}><div className="stock-image">{photo?<img src={photo} alt={recTitle(v)}/>:<><VehicleArt compact/><span className="photo-missing"><ImagePlus size={13}/> Foto pendiente</span></>}</div><div className="stock-card-body"><div className="stock-card-top"><Pill tone={statusTone(field(v,"Estado del proceso"))}>{field(v,"Estado del proceso")}</Pill><span className="stock-code">{field(v,"Código PL definitivo")||field(v,"Expediente")}</span></div><h3>{[field(v,"Marca"),field(v,"Modelo")].filter(Boolean).join(" ")}</h3><p>{[field(v,"Versión"),field(v,"Año")].filter(Boolean).join(" · ")}</p><div className="stock-specs"><span><Gauge size={13}/>{field(v,"Kilometraje")?Number(field(v,"Kilometraje")).toLocaleString("es-AR")+" km":"Km a confirmar"}</span><b>{money(field(v,"Precio de publicación propuesto"))}</b></div></div></button>;})}</div>:<EmptyState icon={CarFront} title="Todavía no hay unidades publicadas" description="Las carpetas en evaluación no aparecen como stock. Una unidad se muestra acá cuando está aprobada y publicada. Las fotografías se toman de las evidencias cargadas en su inspección." action={<button className="button secondary" onClick={()=>go("cases")}>Revisar expedientes <ArrowRight size={14}/></button>}/>}
+    {vehicles.some(v=>["En evaluación","Inspección pendiente","Contacto inicial","Propuesta comercial"].includes(field(v,"Estado del proceso")))&&<div className="prestock-panel"><div><span className="eyebrow">EN PREPARACIÓN</span><h3>Expedientes que todavía no forman parte del stock</h3><p>Se mantienen separados del catálogo hasta completar la evaluación y la autorización correspondiente.</p></div><button className="button secondary" onClick={()=>go("cases")}>Ver expedientes <ArrowRight size={14}/></button></div>}
+  </section>;
+
+  const renderValues=()=> <section className="page">
+    <PageHeader eyebrow="INTELIGENCIA DE MERCADO" title="Valores de referencia" description="Base general de precios por marca, modelo, versión y año. Cada registro conserva fuente y fecha de consulta." action={<div className="action-group"><button className="button secondary" onClick={()=>document.getElementById("values-csv")?.click()}><Upload size={15}/> Importar CSV</button>{pageAction("Agregar valor",()=>setModal({type:"value"}))}<input id="values-csv" type="file" accept=".csv,text/csv" hidden onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const rows=parseCsv(await file.text());let done=0;for(const r of rows){const ref=r.referencia||[r.marca,r.modelo,r.version,r.ano||r.año].filter(Boolean).join(" ");const price=parseNumber(r.precio||r.valor||r.precio_referencia);if(!ref||!price)continue;const source=(r.fuente||"infoauto").toLowerCase().includes("infoauto")?"Otro":r.fuente||"Otro";await api("market","POST",{"Referencia":(source==="Otro"?"InfoAuto | ":"")+ref,"Fuente":source,"URL":r.url||INFOAUTO_URL,"Precio publicado":price,"Año":parseNumber(r.ano||r.año),"Kilometraje":parseNumber(r.kilometraje||r.km),"Fecha de consulta":r.fecha||new Date().toISOString().slice(0,10),"Comparabilidad / diferencias":r.diferencias||"","Observaciones":r.observaciones||"Fuente de referencia: "+(r.fuente||"InfoAuto")});done++;}await refresh();notify(done+" referencias importadas");}catch(err){notify("No se pudo importar: "+err.message);}finally{e.target.value="";}}}/></div>}/>
+    <div className="infoauto-banner"><div className="infoauto-logo">INFO<span>AUTO</span></div><div><b>Referencia principal de valuación</b><p>Registrá el valor consultado, la versión exacta y la fecha. La tabla no extrae precios automáticamente ni sustituye la consulta de la guía oficial.</p></div><a href={INFOAUTO_URL} target="_blank" rel="noreferrer">Abrir InfoAuto <ArrowUpRight size={14}/></a></div>
+    <div className="values-metrics"><div><span>REFERENCIAS REGISTRADAS</span><strong>{data.market.length}</strong></div><div><span>FUENTE INFOAUTO</span><strong>{data.market.filter(r=>String(field(r,"Referencia")).toLowerCase().startsWith("infoauto")).length}</strong></div><div><span>ÚLTIMA CONSULTA</span><strong>{data.market.length?fmtDate([...data.market].sort((a,b)=>String(field(b,"Fecha de consulta")).localeCompare(String(field(a,"Fecha de consulta"))))[0]&&field([...data.market].sort((a,b)=>String(field(b,"Fecha de consulta")).localeCompare(String(field(a,"Fecha de consulta"))))[0],"Fecha de consulta")):"—"}</strong></div></div>
+    <div className="table-panel"><div className="table-toolbar"><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar marca, modelo, versión…"/></div><span className="count-label">{filteredValues.length} resultados</span></div>
+    {filteredValues.length?<div className="table-scroll"><table><thead><tr><th>VEHÍCULO / VERSIÓN</th><th>AÑO</th><th>VALOR DE REFERENCIA</th><th>FUENTE</th><th>CONSULTA</th><th></th></tr></thead><tbody>{filteredValues.map(r=>{const info=String(field(r,"Referencia")).toLowerCase().startsWith("infoauto");return <tr key={r.id}><td><b>{String(field(r,"Referencia")).replace(/^InfoAuto\s*[|·—-]\s*/i,"")}</b><small>{field(r,"Comparabilidad / diferencias")||field(r,"Observaciones")||"Sin observaciones"}</small></td><td>{field(r,"Año")||"—"}</td><td className="money-cell">{money(field(r,"Precio publicado"))}</td><td><Pill tone={info?"blue":"muted"}>{info?"INFOAUTO":field(r,"Fuente")||"—"}</Pill></td><td>{fmtDate(field(r,"Fecha de consulta"))}</td><td>{field(r,"URL")&&<a className="table-link" href={field(r,"URL")} target="_blank" rel="noreferrer"><ArrowUpRight size={14}/></a>}</td></tr>;})}</tbody></table></div>:<EmptyState icon={Gauge} title="La guía todavía no tiene valores cargados" description="Podés registrar consultas de InfoAuto una por una o importar una planilla CSV. Cada precio queda asociado a su versión y fecha de consulta." action={<button className="button primary" onClick={()=>setModal({type:"value"})}><Plus size={15}/> Cargar primera referencia</button>}/>}</div>
+    <div className="values-footnote"><CircleAlert size={15}/><span>Los valores publicados por InfoAuto deben consultarse desde una cuenta habilitada. Pitlane registra la consulta y su trazabilidad; no inventa cotizaciones ni realiza scraping.</span></div>
+  </section>;
+
+  const renderCases=()=> <section className="page">
+    <PageHeader eyebrow="GESTIÓN DE VEHÍCULOS" title="Expedientes" description="Una carpeta por unidad, desde el primer contacto hasta la decisión comercial." action={pageAction("Nuevo expediente",()=>go("capture"))}/>
+    <div className="table-panel"><div className="table-toolbar"><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar expediente, titular, patente o modelo…"/></div><select className="filter-select" value={filter} onChange={e=>setFilter(e.target.value)}><option>Todos</option>{statusOptions.map(s=><option key={s}>{s}</option>)}</select><span className="count-label">{filteredCases.length} carpetas</span></div>
+    {filteredCases.length?<div className="table-scroll"><table><thead><tr><th>EXPEDIENTE</th><th>VEHÍCULO</th><th>TITULAR</th><th>ESTADO</th><th>NETO PRETENDIDO</th><th></th></tr></thead><tbody>{filteredCases.map(v=><tr key={v.id} onClick={()=>openVehicle(v)} className="click-row"><td><b>{field(v,"Expediente")||"Sin número"}</b><small>{field(v,"Código PL definitivo")||"Código comercial pendiente"}</small></td><td><b>{[field(v,"Marca"),field(v,"Modelo")].filter(Boolean).join(" ")||"Vehículo pendiente"}</b><small>{[field(v,"Versión"),field(v,"Año")].filter(Boolean).join(" · ")}</small></td><td>{field(v,"Propietario / contacto")||"Sin titular"}</td><td><Pill tone={statusTone(field(v,"Estado del proceso"))}>{field(v,"Estado del proceso")||"Sin estado"}</Pill></td><td className="money-cell">{money(field(v,"Neto pretendido"))}</td><td><button className="icon-action" onClick={e=>{e.stopPropagation();openVehicle(v);}}><ArrowUpRight size={15}/></button></td></tr>)}</tbody></table></div>:<EmptyState icon={ClipboardList} title="No hay expedientes para mostrar" description="Las nuevas carpetas se crean desde Captación y quedan guardadas en Airtable." action={<button className="button primary" onClick={()=>go("capture")}><Plus size={15}/> Iniciar captación</button>}/>}</div>
+  </section>;
+
+  const renderOperations=()=> {
+    const configs={
+      followup:{title:"Seguimiento",desc:"Tareas, compromisos y próximos contactos.",table:"followup",rows:data.followup,cols:["Actividad","Próxima acción","Fecha límite","Canal","Estado de tarea"],fields:["Actividad","Fecha y hora","Tipo","Canal","Resultado / detalle","Próxima acción","Fecha límite","Estado de tarea","Responsable"],primary:"Actividad"},
+      clients:{title:"Clientes",desc:"Directorio de propietarios, compradores y contactos.",table:"clients",rows:data.clients,cols:["Cliente","Teléfono","Email","Localidad"],fields:["Cliente","DNI / CUIT","Teléfono","Email","Domicilio","Localidad","Condición frente al vehículo","Observaciones del cliente"],primary:"Cliente"},
+      leads:{title:"Interesados",desc:"Personas interesadas y oportunidades comerciales.",table:"leads",rows:data.leads,cols:["Interesado","Teléfono","Origen","Estado comercial","Oferta"],fields:["Interesado","Teléfono","Email","Fecha de ingreso","Origen","Estado comercial","Oferta","Forma de pago","Observaciones","Próximo seguimiento"],primary:"Interesado"},
+      documents:{title:"Documentos",desc:"Control de documentación recibida, pendiente y vencida.",table:"documents",rows:data.documents,cols:["Documento / consulta","Tipo","Estado","Fecha de recepción","Vencimiento"],fields:["Documento / consulta","Tipo","Estado","Fecha de solicitud","Fecha de recepción","Vencimiento","Observaciones"],primary:"Documento / consulta"},
+      operations:{title:"Operaciones",desc:"Cierres, importes y documentación final.",table:"operations",rows:data.operations,cols:["Operación","Comprador","Fecha de operación","Precio final de venta","Estado del pago"],fields:["Operación","Comprador","Teléfono comprador","Fecha de operación","Precio final de venta","Importe al propietario","Honorarios Pitlane","Gastos asociados","Modalidad de pago","Estado del pago","Observaciones"],primary:"Operación"}
+    };
+    const c=configs[operationTab];const rows=c.rows.filter(r=>!query||Object.values(r.fields||{}).join(" ").toLowerCase().includes(query.toLowerCase()));
+    return <section className="page"><PageHeader eyebrow="GESTIÓN DIARIA" title="Operación" description="Clientes, interesados, documentos y seguimiento en un mismo lugar."/>
+      <div className="tabs-row">{Object.entries(configs).map(([k,v])=><button key={k} className={operationTab===k?"active":""} onClick={()=>{setOperationTab(k);setQuery("");}}>{v.title}<span>{v.rows.length}</span></button>)}</div>
+      <div className="table-panel"><div className="table-toolbar"><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={"Buscar en "+c.title.toLowerCase()+"…"}/></div><span className="count-label">{rows.length} registros</span><button className="button primary small" onClick={()=>setModal({type:"generic",table:c.table,fields:c.fields,title:"Nuevo registro · "+c.title})}><Plus size={14}/> Nuevo</button></div>
+      {rows.length?<div className="table-scroll"><table><thead><tr>{c.cols.map(col=><th key={col}>{col.toUpperCase()}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id}>{c.cols.map(col=><td key={col}>{col==="Estado de tarea"||col==="Estado"||col==="Estado comercial"||col==="Estado del pago"?<Pill tone={statusTone(field(r,col))}>{field(r,col)||"—"}</Pill>:col.includes("Precio")||col==="Oferta"?money(field(r,col)):col.includes("Fecha")||col==="Vencimiento"?fmtDate(field(r,col)):field(r,col)||"—"}</td>)}</tr>)}</tbody></table></div>:<EmptyState icon={ClipboardList} title={"Sin registros de "+c.title.toLowerCase()} description="Los registros que agregues se guardan en la base operativa de Pitlane." action={<button className="button secondary" onClick={()=>setModal({type:"generic",table:c.table,fields:c.fields,title:"Nuevo registro · "+c.title})}><Plus size={15}/> Crear registro</button>}/>}</div>
+    </section>;
+  };
+
+  const renderCapture=()=> <CaptureWizard onSave={async fields=>{const ok=await save("vehicles",fields);if(ok){localStorage.removeItem("pitlane-capture-draft-v2");go("cases");}}} saving={saving}/>;
+
+  const renderInbox=()=> <section className="inbox-page"><div className="inbox-header"><div><span className="eyebrow">CANALES CONECTADOS</span><h1>Inbox</h1><p>WhatsApp · Instagram · Messenger</p></div><a className="button secondary" href="/inbox" target="_blank" rel="noreferrer">Abrir aparte <ArrowUpRight size={14}/></a></div><iframe src="/inbox" title="Inbox multicanal" /></section>;
+
+  return <div className="workspace">
+    {menuOpen&&<button className="mobile-scrim" onClick={()=>setMenuOpen(false)} aria-label="Cerrar menú"/>}
+    <aside className={"sidebar"+(menuOpen?" open":"")}><div className="sidebar-brand"><span className="brand-mark">P</span><span className="brand-name">PITLANE</span><button className="sidebar-close" onClick={()=>setMenuOpen(false)}><X size={17}/></button></div><div className="workspace-badge"><span className="workspace-avatar">PL</span><span><b>Operations</b><small>Espacio privado</small></span><ChevronDown size={14}/></div>
+      <div className="nav-section"><span>WORKSPACE</span>{nav.filter(n=>n.group==="workspace").map(({id,label,icon:Icon})=><button key={id} className={"nav-button"+(active===id?" active":"")} onClick={()=>go(id)}><Icon size={17}/>{label}{id==="inbox"&&<i className="nav-dot"/>}</button>)}</div>
+      <div className="nav-section"><span>INVENTARIO</span>{nav.filter(n=>n.group==="inventory").map(({id,label,icon:Icon})=><button key={id} className={"nav-button"+(active===id?" active":"")} onClick={()=>go(id)}><Icon size={17}/>{label}</button>)}</div>
+      <div className="nav-section"><span>GESTIÓN</span>{nav.filter(n=>n.group==="management").map(({id,label,icon:Icon})=><button key={id} className={"nav-button"+(active===id?" active":"")} onClick={()=>go(id)}><Icon size={17}/>{label}</button>)}</div>
+      <div className="sidebar-bottom"><div className="system-state"><span className="state-light"/><span><b>Sesión activa</b><small>Datos protegidos</small></span></div><button className="nav-button logout" onClick={signOut}><LogOut size={16}/> Cerrar sesión</button><div className="profile-chip"><span className="profile-avatar">P</span><span><b>Administrador</b><small>Pitlane · Yerba Buena</small></span><MoreHorizontal size={16}/></div></div>
     </aside>
-    <main className="main-area">
-      <header className="topbar"><div className="topbar-left">{!sidebarOpen&&<button className="icon-button" onClick={()=>setSidebarOpen(true)}><Menu size={18}/></button>}<span className="breadcrumb">PITLANE <span>/</span> {activeModule?.label.toUpperCase()||"INICIO"}</span></div>
-        <div className="topbar-actions"><span className="connection"><i/> Sesión unificada</span><button className="icon-button" title="Cerrar sesión" onClick={signOut}><LogOut size={16}/></button><span className="help-button"><LockKeyhole size={14}/> Privado</span></div>
-      </header>
-      {active==="home"&&<Home openModule={openModule}/>}
-      {active==="inbox"&&<EmbeddedModule title="Inbox multicanal" description="Conversaciones centralizadas de WhatsApp, Instagram y Messenger." src={links.inbox}/>}
-      {active==="cases"&&<EmbeddedModule title="Expedientes de vehículos" description="Carpetas de captación, evaluación, documentación y aprobación." src={links.cases}/>}
-      {active==="operations"&&<EmbeddedModule title="Operación" description="Clientes, interesados, seguimiento, documentos y operaciones." src={links.cases}/>}
-      {active==="capture"&&<EmbeddedModule title="Captación" description="Formulario de ingreso y evaluación inicial del vehículo." src={links.capture}/>}
+    <main className="main-area"><header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={()=>setMenuOpen(true)}><Menu size={19}/></button><span className="breadcrumb">PITLANE <i>/</i> {currentNav?.label.toUpperCase()}</span></div><div className="topbar-right"><span className="sync-indicator"><i/> {loading?"Actualizando":"Sistema operativo"}</span><button className="icon-action" onClick={refresh} title="Actualizar datos"><ArrowDownUp size={15}/></button><button className="top-private"><LockKeyhole size={13}/> Privado</button></div></header>
+      {loadError&&<div className="data-warning"><CircleAlert size={15}/><span>Algunas fuentes no respondieron: {loadError}</span><button onClick={refresh}>Reintentar</button></div>}
+      {active==="home"&&renderHome()}{active==="stock"&&renderStock()}{active==="values"&&renderValues()}{active==="cases"&&renderCases()}{active==="operations"&&renderOperations()}{active==="capture"&&renderCapture()}{active==="inbox"&&renderInbox()}
     </main>
+    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
+    {modal&&<DataModal modal={modal} onClose={()=>setModal(null)} onSave={save} saving={saving}/>}
+    {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
 }
 
-function Home({openModule}) {
-  return <section className="content home-content">
-    <div className="welcome-line"><span className="eyebrow">PITLANE / OPERATIONS</span><span className="date-label">YERBA BUENA · TUCUMÁN</span></div>
-    <div className="hero"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={14}/> ESPACIO DE TRABAJO</div><h1>Tu operación,<br/><span>en un solo lugar.</span></h1><p>Conversaciones, expedientes y gestión diaria dentro de una misma interfaz.</p></div><div className="hero-symbol"><div className="symbol-ring"/><div className="symbol-core">P</div></div></div>
-    <div className="section-heading"><div><span className="eyebrow">ACCESO DIRECTO</span><h2>Áreas de trabajo</h2></div><span className="section-meta">Un único acceso · sesión compartida</span></div>
-    <div className="module-grid">
-      <ModuleCard icon={Inbox} title="Inbox" description="Atender mensajes y responder consultas." meta="WhatsApp · Instagram · Messenger" onClick={()=>openModule("inbox")}/>
-      <ModuleCard icon={CarFront} title="Expedientes" description="Captar y administrar cada vehículo." meta="Carpetas de clientes" onClick={()=>openModule("cases")}/>
-      <ModuleCard icon={Activity} title="Operación" description="Clientes, tareas y documentos." meta="Gestión operativa" onClick={()=>openModule("operations")}/>
-      <ModuleCard icon={Plus} title="Captación" description="Abrir una carpeta desde el primer contacto." meta="Formulario de captación" onClick={()=>openModule("capture")}/>
-    </div>
-    <div className="bottom-note"><div className="note-icon"><CheckCircle2 size={17}/></div><div><b>Una sesión para todo el workspace</b><p>El acceso se valida al entrar. Las secciones internas reutilizan la sesión y no vuelven a pedir la contraseña mientras siga vigente.</p></div><ArrowUpRight size={16}/></div>
+function CaptureWizard({onSave,saving}) {
+  const steps=["Titular","Vehículo","Inspección","Documentación","Evaluación","Decisión"];
+  const [step,setStep]=useState(0);
+  const [form,setForm]=useState(()=>{try{return JSON.parse(localStorage.getItem("pitlane-capture-draft-v2"))||{};}catch{return {};}});
+  const [error,setError]=useState("");
+  useEffect(()=>{localStorage.setItem("pitlane-capture-draft-v2",JSON.stringify(form));},[form]);
+  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
+  const next=()=>{setError("");if(step===1&&(!form.Marca||!form.Modelo)){setError("Completá marca y modelo para continuar.");return;}setStep(s=>Math.min(5,s+1));};
+  const previous=()=>{setError("");setStep(s=>Math.max(0,s-1));};
+  const submit=()=>{if(!form.Marca||!form.Modelo){setStep(1);setError("Completá marca y modelo.");return;}const fields={"Expediente":"EXP-"+Date.now().toString().slice(-8),"Estado del proceso":form.Decision==="No captar"?"No captado":"En evaluación","Propietario / contacto":form["Propietario / contacto"]||"Pendiente de identificar","Teléfono":form.Teléfono,"Email":form.Email,"Origen del contacto":form["Origen del contacto"],"Motivo de venta":form["Motivo de venta"],"Marca":form.Marca,"Modelo":form.Modelo,"Versión":form.Versión,"Año":parseNumber(form.Año),"Patente":form.Patente,"Kilometraje":parseNumber(form.Kilometraje),"Combustible":form.Combustible,"Transmisión":form.Transmisión,"Tracción":form.Tracción,"Color":form.Color,"Precio pretendido por propietario":parseNumber(form["Precio pretendido por propietario"]),"Neto pretendido":parseNumber(form["Neto pretendido"]),"Modalidad de honorarios":form["Modalidad de honorarios"],"Resumen de evaluación":form["Resumen de evaluación"],"Pendientes principales":[form["Pendientes de inspección"],form["Documentación pendiente"]].filter(Boolean).join(" · "),"Notas internas":form["Notas internas"]};Object.keys(fields).forEach(k=>fields[k]===undefined||fields[k]===""?delete fields[k]:null);onSave(fields);};
+  return <section className="page capture-page"><PageHeader eyebrow="INGRESO DE VEHÍCULOS" title="Nueva captación" description="Una carpeta completa desde el primer contacto. El expediente se guarda en evaluación, sin código comercial ni publicación automática."/>
+    <div className="capture-layout"><div className="capture-main"><div className="stepper">{steps.map((s,i)=><button key={s} className={(i===step?"current ":"")+(i<step?"done":"")} onClick={()=>i<step&&setStep(i)}><span>{i<step?<Check size={13}/>:String(i+1).padStart(2,"0")}</span><b>{s}</b></button>)}</div>
+      <div className="capture-card"><div className="capture-card-head"><span className="eyebrow">ETAPA {String(step+1).padStart(2,"0")} / 06</span><h2>{steps[step]}</h2><p>{["Datos iniciales del titular y el origen del contacto.","Identificación de la unidad y sus características principales.","Registro de observaciones iniciales. No reemplaza una inspección técnica.","Documentación disponible y elementos pendientes.","Condiciones económicas preliminares. Los honorarios se definen después de inspeccionar.","Decisión inicial de Pitlane. La publicación requiere aprobación y autorización expresa."][step]}</p></div>
+      <div className="form-grid">
+      {step===0&&<><Input label="Propietario / contacto" value={form["Propietario / contacto"]} onChange={v=>update("Propietario / contacto",v)} placeholder="Nombre y apellido" required/><Input label="Teléfono" value={form.Teléfono} onChange={v=>update("Teléfono",v)} placeholder="+54 9 …"/><Input label="Email" value={form.Email} onChange={v=>update("Email",v)} type="email" placeholder="correo@ejemplo.com"/><Input label="Origen del contacto" value={form["Origen del contacto"]} onChange={v=>update("Origen del contacto",v)} placeholder="Instagram, referido, WhatsApp…"/><Input label="Motivo de venta" value={form["Motivo de venta"]} onChange={v=>update("Motivo de venta",v)} wide placeholder="Motivo declarado por el titular"/></>}
+      {step===1&&<><Input label="Marca" value={form.Marca} onChange={v=>update("Marca",v)} required/><Input label="Modelo" value={form.Modelo} onChange={v=>update("Modelo",v)} required/><Input label="Versión" value={form.Versión} onChange={v=>update("Versión",v)}/><Input label="Año" value={form.Año} onChange={v=>update("Año",v)} type="number"/><Input label="Dominio" value={form.Patente} onChange={v=>update("Patente",v)}/><Input label="Kilometraje" value={form.Kilometraje} onChange={v=>update("Kilometraje",v)} type="number"/><Select label="Combustible" value={form.Combustible} onChange={v=>update("Combustible",v)} options={["Nafta","Diésel","Híbrido","Eléctrico","GNC","Otro","Pendiente"]}/><Select label="Transmisión" value={form.Transmisión} onChange={v=>update("Transmisión",v)} options={["Manual","Automática","Otra","Pendiente"]}/><Input label="Tracción" value={form.Tracción} onChange={v=>update("Tracción",v)}/><Input label="Color" value={form.Color} onChange={v=>update("Color",v)}/></>}
+      {step===2&&<><Input label="Estado general declarado" value={form["Estado general declarado"]} onChange={v=>update("Estado general declarado",v)} placeholder="Declaración del titular"/><Input label="Pendientes de inspección" value={form["Pendientes de inspección"]} onChange={v=>update("Pendientes de inspección",v)} wide placeholder="Revisión mecánica, carrocería, interior…"/><Input label="Notas de inspección" value={form["Notas de inspección"]} onChange={v=>update("Notas de inspección",v)} wide placeholder="Observaciones iniciales, sin diagnóstico no realizado…"/></>}
+      {step===3&&<><Select label="Documentación del titular" value={form["Documentación del titular"]} onChange={v=>update("Documentación del titular",v)} options={["Pendiente","Parcial","Recibida"]}/><Select label="Cédula / título" value={form["Cédula / título"]} onChange={v=>update("Cédula / título",v)} options={["Pendiente","Parcial","Recibido"]}/><Select label="Situación registral" value={form["Situación registral"]} onChange={v=>update("Situación registral",v)} options={["A consultar","Pendiente","Verificada"]}/><Input label="Documentación pendiente" value={form["Documentación pendiente"]} onChange={v=>update("Documentación pendiente",v)} wide placeholder="Detalle de documentos a solicitar"/></>}
+      {step===4&&<><Input label="Precio pretendido por propietario (ARS)" value={form["Precio pretendido por propietario"]} onChange={v=>update("Precio pretendido por propietario",v)} type="number"/><Input label="Neto pretendido (ARS)" value={form["Neto pretendido"]} onChange={v=>update("Neto pretendido",v)} type="number"/><Select label="Modalidad de honorarios" value={form["Modalidad de honorarios"]} onChange={v=>update("Modalidad de honorarios",v)} options={["Porcentaje sobre el precio de venta","Diferencia sobre el neto pretendido"]}/><Input label="Resumen de evaluación" value={form["Resumen de evaluación"]} onChange={v=>update("Resumen de evaluación",v)} wide placeholder="Pendiente de inspección y análisis de mercado…"/><Input label="Notas internas" value={form["Notas internas"]} onChange={v=>update("Notas internas",v)} wide/></>}
+      {step===5&&<><Select label="Decisión inicial" value={form.Decision||"Continuar evaluación"} onChange={v=>update("Decision",v)} options={["Continuar evaluación","No captar"]}/><div className="decision-note wide"><ShieldCheck size={18}/><div><b>Regla de publicación</b><p>Guardar este expediente no lo publica ni le asigna un código PL definitivo. Para publicar se requiere captación aprobada y autorización expresa registrada.</p></div></div></>}
+      </div>
+      {error&&<div className="inline-error">{error}</div>}
+      <div className="capture-actions"><div><button className="text-button" onClick={()=>{localStorage.removeItem("pitlane-capture-draft-v2");setForm({});setStep(0);}}>Descartar borrador</button><span className="autosave"><CheckCircle2 size={13}/> Borrador guardado en este dispositivo</span></div><div>{step>0&&<button className="button secondary" onClick={previous}><ArrowLeft size={15}/> Anterior</button>}{step<5?<button className="button primary" onClick={next}>Continuar <ArrowRight size={15}/></button>:<button className="button primary" disabled={saving} onClick={submit}>{saving?"Guardando…":"Crear expediente"} <Check size={15}/></button>}</div></div>
+      </div>
+      <aside className="capture-aside"><div className="aside-card"><span className="eyebrow">ESTADO DEL EXPEDIENTE</span><div className="aside-status"><span className="state-light amber-light"/> En evaluación</div><p>La carpeta se conserva como trabajo interno hasta completar los controles y la aprobación.</p><div className="aside-rule"/><div className="aside-fact"><b>Sin código comercial</b><small>El código PL se asigna después de la aprobación.</small></div><div className="aside-fact"><b>Sin publicación automática</b><small>La autorización debe quedar registrada expresamente.</small></div></div></aside></div>
   </section>;
 }
-function ModuleCard({icon:Icon,title,description,meta,onClick}) {
-  return <button className="module-card" onClick={onClick}><div className="card-top"><span className="card-icon"><Icon size={19}/></span><ArrowUpRight size={16} className="card-arrow"/></div><div className="card-copy"><h3>{title}</h3><p>{description}</p></div><div className="card-meta">{meta}</div></button>;
+
+function VehicleDrawer({vehicle,photo,onClose,onEdit}) {
+  const f=vehicle.fields||{};
+  return <div className="drawer-scrim" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><aside className="vehicle-drawer"><div className="drawer-top"><span className="eyebrow">CARPETA DE VEHÍCULO</span><button className="icon-action" onClick={onClose}><X size={17}/></button></div><div className="drawer-image">{photo?<img src={photo} alt={recTitle(vehicle)}/>:<><VehicleArt/><span className="photo-missing"><ImagePlus size={13}/> Fotografía pendiente</span></>}</div><div className="drawer-body"><div className="drawer-title-row"><div><Pill tone={statusTone(f["Estado del proceso"])}>{f["Estado del proceso"]||"Sin estado"}</Pill><h2>{[f.Marca,f.Modelo].filter(Boolean).join(" ")||"Vehículo sin identificar"}</h2><p>{[f.Versión,f.Año].filter(Boolean).join(" · ")}</p></div><button className="button secondary small" onClick={onEdit}>Editar <Settings2 size={14}/></button></div><div className="drawer-spec-grid"><div><span>KILOMETRAJE</span><b>{f.Kilometraje?Number(f.Kilometraje).toLocaleString("es-AR")+" km":"—"}</b></div><div><span>NETO PRETENDIDO</span><b>{money(f["Neto pretendido"])}</b></div><div><span>EXPEDIENTE</span><b>{f.Expediente||"—"}</b></div><div><span>CÓDIGO PL</span><b>{f["Código PL definitivo"]||"Pendiente"}</b></div></div><div className="drawer-section"><span className="eyebrow">TITULAR</span><b>{f["Propietario / contacto"]||"Sin identificar"}</b><p>{f.Teléfono||"Sin teléfono"} · {f.Email||"Sin email"}</p></div><div className="drawer-section"><span className="eyebrow">EVALUACIÓN</span><p>{f["Resumen de evaluación"]||"Sin resumen registrado."}</p>{f["Pendientes principales"]&&<p className="drawer-pending">{f["Pendientes principales"]}</p>}</div><div className="drawer-section"><span className="eyebrow">DATOS ECONÓMICOS</span><div className="drawer-money"><span>Precio pretendido</span><b>{money(f["Precio pretendido por propietario"])}</b></div><div className="drawer-money"><span>Precio de publicación propuesto</span><b>{money(f["Precio de publicación propuesto"])}</b></div><div className="drawer-money"><span>Precio estimado de mercado</span><b>{money(f["Precio estimado de mercado"])}</b></div></div></div></aside></div>;
 }
-function EmbeddedModule({title,description,src}) {
-  return <section className="embedded-view"><div className="embedded-heading"><div><span className="eyebrow">PITLANE / WORKSPACE</span><h1>{title}</h1><p>{description}</p></div><a href={src} target="_blank" rel="noreferrer" className="open-link">Abrir por separado <ArrowUpRight size={14}/></a></div><iframe title={title} src={src}/></section>;
+
+function DataModal({modal,onClose,onSave,saving}) {
+  const isValue=modal.type==="value",isVehicle=modal.type==="vehicle",isGeneric=modal.type==="generic";
+  const [values,setValues]=useState(()=>{if(isVehicle)return {...(modal.record?.fields||{})};return {};});
+  const [error,setError]=useState("");
+  const set=(k,v)=>setValues(s=>({...s,[k]:v}));
+  const title=isValue?"Nueva referencia de valor":isVehicle?"Editar expediente":modal.title;
+  const submit=async e=>{e.preventDefault();setError("");let table=isValue?"market":isVehicle?"vehicles":modal.table;let fields={};
+    if(isValue){const ref=[values.Marca,values.Modelo,values.Versión,values.Año].filter(Boolean).join(" ");if(!ref||!values.Precio) {setError("Completá al menos modelo y precio.");return;}fields={"Referencia":(values.Fuente==="InfoAuto"?"InfoAuto | ":"")+ref,"Fuente":values.Fuente==="InfoAuto"?"Otro":values.Fuente||"Otro","URL":values.URL||INFOAUTO_URL,"Precio publicado":parseNumber(values.Precio),"Año":parseNumber(values.Año),"Kilometraje":parseNumber(values.Kilometraje),"Fecha de consulta":values["Fecha de consulta"]||new Date().toISOString().slice(0,10),"Comparabilidad / diferencias":values["Comparabilidad / diferencias"]||"","Observaciones":values.Fuente==="InfoAuto"?"Fuente de referencia: InfoAuto. Valor cargado desde consulta autorizada.":values.Observaciones||""};}
+    else if(isVehicle){const keys=["Propietario / contacto","Teléfono","Email","Marca","Modelo","Versión","Año","Patente","Kilometraje","Combustible","Transmisión","Tracción","Color","Precio pretendido por propietario","Neto pretendido","Precio estimado de mercado","Precio de publicación propuesto","Modalidad de honorarios","Honorarios Pitlane (%)","Estado del proceso","Resumen de evaluación","Pendientes principales","Notas internas"];for(const k of keys){let v=values[k];if(v!==undefined&&v!=="")fields[k]=["Año","Kilometraje","Precio pretendido por propietario","Neto pretendido","Precio estimado de mercado","Precio de publicación propuesto","Honorarios Pitlane (%)"].includes(k)?parseNumber(v):v;}if(fields["Código PL definitivo"]&&fields["Estado del proceso"]!=="Captación aprobada")delete fields["Código PL definitivo"];}
+    else {Object.entries(values).forEach(([k,v])=>{if(v!=="")fields[k]=["Precio final de venta","Importe al propietario","Honorarios Pitlane","Gastos asociados","Oferta"].includes(k)?parseNumber(v):v;});}
+    const ok=await onSave(table,fields,isVehicle?modal.record.id:null);if(!ok)setError("No se pudo guardar el registro. Revisá los campos y volvé a intentar.");
+  };
+  const genericFields=modal.fields||[];
+  return <div className="modal-scrim" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><form className="data-modal" onSubmit={submit}><div className="modal-head"><div><span className="eyebrow">PITLANE / REGISTRO</span><h2>{title}</h2><p>{isValue?"La fuente y la fecha de consulta quedan guardadas junto al valor.":isVehicle?"Los cambios se guardan en la carpeta del vehículo.":"Completá los datos para guardar el registro."}</p></div><button type="button" className="icon-action" onClick={onClose}><X size={17}/></button></div>
+    <div className="form-grid">
+    {isValue&&<><Input label="Marca" value={values.Marca} onChange={v=>set("Marca",v)} required/><Input label="Modelo" value={values.Modelo} onChange={v=>set("Modelo",v)} required/><Input label="Versión" value={values.Versión} onChange={v=>set("Versión",v)}/><Input label="Año" value={values.Año} onChange={v=>set("Año",v)} type="number"/><Input label="Precio de referencia (ARS)" value={values.Precio} onChange={v=>set("Precio",v)} type="number" required/><Input label="Kilometraje de referencia" value={values.Kilometraje} onChange={v=>set("Kilometraje",v)} type="number"/><Select label="Fuente" value={values.Fuente||"InfoAuto"} onChange={v=>set("Fuente",v)} options={["InfoAuto","Mercado Libre","DeAutos","Concesionaria","Contacto del rubro","Otro"]}/><Input label="Fecha de consulta" value={values["Fecha de consulta"]||new Date().toISOString().slice(0,10)} onChange={v=>set("Fecha de consulta",v)} type="date"/><Input label="URL de referencia" value={values.URL||INFOAUTO_URL} onChange={v=>set("URL",v)} wide/><Input label="Comparabilidad / diferencias" value={values["Comparabilidad / diferencias"]} onChange={v=>set("Comparabilidad / diferencias",v)} wide/></>}
+    {isVehicle&&<><Input label="Marca" value={values.Marca} onChange={v=>set("Marca",v)}/><Input label="Modelo" value={values.Modelo} onChange={v=>set("Modelo",v)}/><Input label="Versión" value={values.Versión} onChange={v=>set("Versión",v)}/><Input label="Año" value={values.Año} onChange={v=>set("Año",v)} type="number"/><Input label="Kilometraje" value={values.Kilometraje} onChange={v=>set("Kilometraje",v)} type="number"/><Input label="Dominio" value={values.Patente} onChange={v=>set("Patente",v)}/><Input label="Titular" value={values["Propietario / contacto"]} onChange={v=>set("Propietario / contacto",v)}/><Input label="Teléfono" value={values.Teléfono} onChange={v=>set("Teléfono",v)}/><Input label="Email" value={values.Email} onChange={v=>set("Email",v)}/><Select label="Estado del proceso" value={values["Estado del proceso"]} onChange={v=>set("Estado del proceso",v)} options={statusOptions}/><Input label="Precio pretendido (ARS)" value={values["Precio pretendido por propietario"]} onChange={v=>set("Precio pretendido por propietario",v)} type="number"/><Input label="Neto pretendido (ARS)" value={values["Neto pretendido"]} onChange={v=>set("Neto pretendido",v)} type="number"/><Input label="Precio estimado de mercado (ARS)" value={values["Precio estimado de mercado"]} onChange={v=>set("Precio estimado de mercado",v)} type="number"/><Input label="Precio de publicación propuesto (ARS)" value={values["Precio de publicación propuesto"]} onChange={v=>set("Precio de publicación propuesto",v)} type="number"/><Select label="Modalidad de honorarios" value={values["Modalidad de honorarios"]} onChange={v=>set("Modalidad de honorarios",v)} options={["Porcentaje sobre el precio de venta","Diferencia sobre el neto pretendido"]}/><Input label="Honorarios Pitlane (%)" value={values["Honorarios Pitlane (%)"]} onChange={v=>set("Honorarios Pitlane (%)",v)} type="number"/><Input label="Resumen de evaluación" value={values["Resumen de evaluación"]} onChange={v=>set("Resumen de evaluación",v)} wide/><Input label="Pendientes principales" value={values["Pendientes principales"]} onChange={v=>set("Pendientes principales",v)} wide/><Input label="Notas internas" value={values["Notas internas"]} onChange={v=>set("Notas internas",v)} wide/></>}
+    {isGeneric&&genericFields.map(k=>k==="Estado de tarea"?<Select key={k} label={k} value={values[k]} onChange={v=>set(k,v)} options={["Pendiente","En curso","Completada","Cancelada"]}/>:k==="Estado"?<Select key={k} label={k} value={values[k]} onChange={v=>set(k,v)} options={["Pendiente","Recibido","Completo","Vencido","No aplica"]}/>:k==="Estado comercial"?<Select key={k} label={k} value={values[k]} onChange={v=>set(k,v)} options={["Nuevo","Contactado","En seguimiento","Negociación","Cerrado","Descartado"]}/>:<Input key={k} label={k} value={values[k]} onChange={v=>set(k,v)} type={/Fecha|Vencimiento|límite|ingreso|operación/.test(k)?"date":/Precio|Importe|Honorarios|Gastos|Oferta/.test(k)?"number":"text"} wide={/Observaciones|Detalle|Resultado/.test(k)}/>)}
+    </div>{error&&<div className="inline-error">{error}</div>}<div className="modal-footer"><button type="button" className="button secondary" onClick={onClose}>Cancelar</button><button className="button primary" disabled={saving}>{saving?"Guardando…":"Guardar cambios"} <Check size={15}/></button></div>
+  </form></div>;
 }
 export default App;
