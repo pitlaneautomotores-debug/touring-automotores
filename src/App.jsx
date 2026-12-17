@@ -354,7 +354,7 @@ function App() {
       {loadError&&<div className="data-warning"><CircleAlert size={15}/><span>Algunas fuentes no respondieron: {loadError}</span><button onClick={refresh}>Reintentar</button></div>}
       {active==="home"&&renderHome()}{active==="stock"&&renderStock()}{active==="values"&&renderValues()}{active==="cases"&&renderCases()}{active==="operations"&&renderOperations()}{active==="capture"&&renderCapture()}{active==="inbox"&&renderInbox()}
     </main>
-    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
+    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
     {modal&&<DataModal modal={modal} onClose={()=>setModal(null)} onSave={save} saving={saving}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
@@ -389,32 +389,110 @@ function CaptureWizard({onSave,saving}) {
   </section>;
 }
 
-function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],followup=[],market=[],onClose,onEdit,onUpload,onRefresh,uploading}) {
+function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],followup=[],market=[],onClose,onEdit,onUpload,onRefresh,uploading,onSaveVehicle,onSaveDocument}) {
   const f=vehicle.fields||{};
+  const [values,setValues]=useState(()=>({...f}));
+  const [savingFields,setSavingFields]=useState(false);
+  const [savingItem,setSavingItem]=useState("");
+  const [notes,setNotes]=useState({});
   const specs=[["Año",f.Año],["Versión",f.Versión],["Dominio",f.Patente],["Kilometraje",f.Kilometraje?Number(f.Kilometraje).toLocaleString("es-AR")+" km":""],["Combustible",f.Combustible],["Transmisión",f.Transmisión],["Tracción",f.Tracción],["Color",f.Color]];
   const picker=<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif" multiple disabled={uploading} onChange={e=>{onUpload(e.target.files);e.target.value="";}} hidden/>;
+  const documentsRequired=[
+    ["DNI del titular","Identidad del titular y coincidencia con la documentación."],
+    ["Título / CAT","Título digital o constancia de asignación de título."],
+    ["Cédula","Cédula vigente disponible; indicar si corresponde cédula adicional."],
+    ["Informe de dominio","Verificar titularidad, prendas, embargos y restricciones registrales."],
+    ["Informe de infracciones","Consulta de infracciones nacionales y jurisdicciones aplicables."],
+    ["Libre deuda / multas","Constancias o detalle de deuda de multas."],
+    ["Patentes","Libre deuda y estado de cuenta de patente."],
+    ["Verificación física","Formulario/constancia de verificación policial cuando corresponda."],
+    ["VTV / RTO","Constancia vigente o motivo de no aplicabilidad."],
+    ["DOC-01","Contrato de intermediación / consignación firmado."],
+    ["DOC-02","Autorización expresa para publicar y comercializar."],
+    ["DOC-03","Acta de recepción e inspección, si corresponde."],
+    ["08 / transferencia","Documentación y condiciones de transferencia, según operación."],
+    ["Llaves y accesorios","Registro de llaves, manuales y accesorios entregados."],
+  ];
+  const debtsRequired=[
+    ["Infracciones nacionales","Multas registradas en consulta nacional."],
+    ["Infracciones provinciales","Multas de la provincia de radicación y circulación."],
+    ["Infracciones municipales","Multas de municipios donde corresponda consultar."],
+    ["Patentes provinciales","Deuda, cuotas, intereses y períodos impagos."],
+    ["Deudas municipales","Tributos o tasas locales asociados al vehículo, si aplican."],
+    ["Prenda / acreedor","Existencia de prenda, saldo y cancelación registral."],
+    ["Embargos / medidas","Embargos, inhibiciones u otras restricciones detectadas."],
+    ["Otras deudas","Cualquier obligación o reclamo informado por el titular."],
+  ];
+  const linkedId=r=>{const v=field(r,"Vehículo");return Array.isArray(v)?v.some(x=>(typeof x==="string"?x:x.id)===vehicle.id):false;};
+  const docRecord=(label,kind)=>documents.find(r=>field(r,"Documento / consulta")===label&&(!kind||field(r,"Tipo")===kind));
+  const docStatus=r=>field(r,"Estado")||"Pendiente";
+  const persistItem=async(label,kind,status,observation="")=>{
+    const key=kind+"::"+label;setSavingItem(key);
+    const existing=docRecord(label,kind);
+    const fields={"Documento / consulta":label,"Tipo":kind,"Estado":status,"Observaciones":observation||field(existing,"Observaciones")||"","Vehículo":[vehicle.id]};
+    try{await onSaveDocument(fields,existing?.id||null);}finally{setSavingItem("");}
+  };
+  const updateValue=(key,value)=>setValues(s=>({...s,[key]:value}));
+  const saveFields=async()=>{
+    const keys=["Propietario / contacto","DNI / CUIT","Teléfono","Email","¿Es titular registral?","Marca","Modelo","Versión","Año","Patente","Número de chasis","Número de motor","Kilometraje","Combustible","Transmisión","Tracción","Color","Equipamiento","Origen del contacto","Motivo de venta","Precio pretendido por propietario","Neto pretendido","Precio estimado de mercado","Modalidad de honorarios","Honorarios Pitlane (%)","Precio de publicación propuesto","Resumen de evaluación","Pendientes principales","Notas internas"];
+    const numeric=["Año","Kilometraje","Precio pretendido por propietario","Neto pretendido","Precio estimado de mercado","Honorarios Pitlane (%)","Precio de publicación propuesto"];
+    const fields={};
+    keys.forEach(k=>{const v=values[k];if(v!==undefined&&v!==""&&v!==f[k])fields[k]=numeric.includes(k)?Number(String(v).replace(/[^\d.-]/g,"")):v;});
+    if(!Object.keys(fields).length)return;
+    setSavingFields(true);
+    try{await onSaveVehicle(fields); }finally{setSavingFields(false);}
+  };
+  const checklist=(title,items,kind,sub)=>{
+    const done=items.filter(([label])=>["Recibido","Verificado","No corresponde"].includes(docStatus(docRecord(label,kind)))).length;
+    return <section className="dossier-section dossier-check-section">
+      <div className="dossier-section-head"><div><span className="eyebrow">{sub}</span><h2>{title}</h2><p>{done} de {items.length} resueltos · Los cambios se guardan en Airtable.</p></div><span className="dossier-count">{done}/{items.length}</span></div>
+      <div className="dossier-checklist">{items.map(([label,description])=>{
+        const record=docRecord(label,kind),status=docStatus(record),key=kind+"::"+label;
+        return <div className="dossier-check-row" key={label}>
+          <div className="dossier-check-copy"><b>{label}</b><small>{description}</small>{record&&field(record,"Observaciones")&&<p>{field(record,"Observaciones")}</p>}</div>
+          <select aria-label={"Estado de "+label} value={status} disabled={savingItem===key} onChange={e=>persistItem(label,kind,e.target.value)}>
+            {["Pendiente","Solicitado","Recibido","Verificado","Observado","No corresponde"].map(v=><option key={v}>{v}</option>)}
+          </select>
+        </div>;
+      })}</div>
+    </section>;
+  };
+  const fieldInput=(label,type="text",wide=false,options=null)=> <label className={"form-field dossier-inline-field"+(wide?" wide":"")}><span>{label}</span>{options?<select value={values[label]??""} onChange={e=>updateValue(label,e.target.value)}><option value="">Seleccionar…</option>{options.map(v=><option key={v}>{v}</option>)}</select>:<input type={type} value={values[label]??""} onChange={e=>updateValue(label,e.target.value)} />}</label>;
   return <div className="drawer-scrim dossier-scrim" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><article className="vehicle-drawer dossier-page">
-    <header className="dossier-topbar"><div className="dossier-brand"><span className="brand-mark">P</span><span>PITLANE <small>· EXPEDIENTE PRIVADO</small></span></div><div className="dossier-top-actions"><Pill tone={statusTone(f["Estado del proceso"])}>{f["Estado del proceso"]||"Sin estado"}</Pill><button className="button secondary small" onClick={onEdit}><Settings2 size={14}/> Editar datos</button><button className="icon-action" onClick={onClose} aria-label="Cerrar expediente"><X size={18}/></button></div></header>
+    <header className="dossier-topbar"><div className="dossier-brand"><span className="brand-mark">P</span><span>PITLANE <small>· EXPEDIENTE PRIVADO</small></span></div><div className="dossier-top-actions"><Pill tone={statusTone(f["Estado del proceso"])}>{f["Estado del proceso"]||"Sin estado"}</Pill><button className="button secondary small" onClick={onEdit}><Settings2 size={14}/> Edición avanzada</button><button className="icon-action" onClick={onClose} aria-label="Cerrar expediente"><X size={18}/></button></div></header>
     <section className="dossier-hero"><div className="dossier-hero-copy"><span className="eyebrow">CARPETA DE VEHÍCULO · {f.Expediente||"SIN NÚMERO"}</span><h1>{[f.Marca,f.Modelo].filter(Boolean).join(" ")||"Vehículo sin identificar"}</h1><p>{[f.Versión,f.Año,f.Patente].filter(Boolean).join(" · ")}</p><div className="dossier-hero-meta"><span><Gauge size={15}/>{f.Kilometraje?Number(f.Kilometraje).toLocaleString("es-AR")+" km":"Kilometraje pendiente"}</span><span>{money(f["Neto pretendido"])} neto pretendido</span></div></div><div className="dossier-hero-visual">{photo?<img src={photo} alt={recTitle(vehicle)}/>:<VehicleArt/>}</div></section>
     <div className="dossier-content">
       <section className="dossier-section dossier-photos-section"><div className="dossier-section-head"><div><span className="eyebrow">01 / MATERIAL AUDIOVISUAL</span><h2>Fotografías del vehículo</h2><p>{photos.length?photos.length+" archivos guardados en Airtable":"Todavía no hay fotografías en este expediente."}</p></div><label className={"button primary dossier-upload"+(uploading?" disabled":"")}><Upload size={15}/>{uploading?"Subiendo…":"Agregar fotografías"}{picker}</label></div>
-      {photos.length?<div className="dossier-photo-grid">{photos.map((p,i)=><a key={p.id||p.url||i} href={p.url} target="_blank" rel="noreferrer" className="dossier-photo"><img src={p.thumbnails?.large?.url||p.url} alt={p.filename||"Fotografía del vehículo"}/><span>{p.filename||"Foto "+(i+1)}</span></a>)}</div>:<label className="dossier-dropzone">{picker}<span className="dossier-drop-icon"><ImagePlus size={25}/></span><b>Subí las fotos de esta unidad</b><span>Seleccioná varias imágenes desde tu Mac, iPhone o iPad. Se guardan directamente en el registro de inspección de Airtable.</span><small>JPG · PNG · WEBP · HEIC · hasta 3 MB por foto</small><span className="button secondary small">Elegir fotografías</span></label>}
+      {photos.length?<div className="dossier-photo-grid">{photos.map((p,i)=><a key={p.id||p.url||i} href={p.url} target="_blank" rel="noreferrer" className="dossier-photo"><img src={p.thumbnails?.large?.url||p.url} alt={p.filename||"Fotografía del vehículo"}/><span>{p.filename||"Foto "+(i+1)}</span></a>)}</div>:<label className="dossier-dropzone">{picker}<span className="dossier-drop-icon"><ImagePlus size={25}/></span><b>Subí las fotos de esta unidad</b><span>Seleccioná varias imágenes desde tu iPhone o iPad. Se guardan directamente en Airtable.</span><small>JPG · PNG · WEBP · HEIC · hasta 3 MB por foto</small><span className="button secondary small">Elegir fotografías</span></label>}
       {photos.length>0&&<label className="dossier-add-more">{picker}<Plus size={15}/> Agregar más fotos</label>}{uploading&&<div className="dossier-upload-progress"><span/> Preparando y guardando las imágenes en Airtable…</div>}</section>
+
+      <section className="dossier-section dossier-edit-section"><div className="dossier-section-head"><div><span className="eyebrow">02 / FICHA EDITABLE</span><h2>Completá el expediente desde acá</h2><p>Los campos se editan en esta misma pantalla. Guardá los cambios antes de cerrar.</p></div><button className="button primary" disabled={savingFields} onClick={saveFields}><Check size={15}/>{savingFields?"Guardando…":"Guardar ficha"}</button></div>
+        <div className="dossier-form-group"><h3>Vehículo e identificación</h3><div className="form-grid dossier-form-grid">{fieldInput("Marca")}{fieldInput("Modelo")}{fieldInput("Versión")}{fieldInput("Año","number")}{fieldInput("Patente")}{fieldInput("Kilometraje","number")}{fieldInput("Número de chasis")}{fieldInput("Número de motor")}{fieldInput("Combustible","text",false,["Nafta","Diésel","Híbrido","Eléctrico","GNC","Otro","Pendiente"])}{fieldInput("Transmisión","text",false,["Manual","Automática","Otra","Pendiente"])}{fieldInput("Tracción")}{fieldInput("Color")}{fieldInput("Equipamiento","text",true)}</div></div>
+        <div className="dossier-form-group"><h3>Propietario y contacto</h3><div className="form-grid dossier-form-grid">{fieldInput("Propietario / contacto")}{fieldInput("DNI / CUIT")}{fieldInput("Teléfono","tel")}{fieldInput("Email","email")}{fieldInput("¿Es titular registral?","text",false,["Sí","No","Pendiente de verificar"])}</div></div>
+        <div className="dossier-form-group"><h3>Captación y evaluación</h3><div className="form-grid dossier-form-grid">{fieldInput("Origen del contacto")}{fieldInput("Motivo de venta")}{fieldInput("Precio pretendido por propietario","number")}{fieldInput("Neto pretendido","number")}{fieldInput("Precio estimado de mercado","number")}{fieldInput("Precio de publicación propuesto","number")}{fieldInput("Modalidad de honorarios","text",false,["Porcentaje sobre el precio de venta","Diferencia sobre el neto pretendido"])}{fieldInput("Honorarios Pitlane (%)","number")}{fieldInput("Resumen de evaluación","text",true)}{fieldInput("Pendientes principales","text",true)}{fieldInput("Notas internas","text",true)}</div></div>
+      </section>
+
       <div className="dossier-columns">
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">02 / IDENTIFICACIÓN</span><h2>Datos de la unidad</h2></div></div><div className="dossier-spec-grid">{specs.map(([label,value])=><div key={label}><span>{label}</span><b>{value||"Pendiente"}</b></div>)}</div>{f.Equipamiento&&<div className="dossier-longtext"><span>EQUIPAMIENTO</span><p>{f.Equipamiento}</p></div>}</section>
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">03 / TITULAR</span><h2>Propietario y contacto</h2></div></div><div className="dossier-owner"><b>{f["Propietario / contacto"]||"Sin identificar"}</b><span>{f.Teléfono||"Teléfono pendiente"}</span><span>{f.Email||"Email pendiente"}</span></div><div className="dossier-longtext"><span>ORIGEN DEL CONTACTO</span><p>{f["Origen del contacto"]||"Sin registrar"}</p></div></section>
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">04 / EVALUACIÓN</span><h2>Estado y observaciones</h2></div></div><div className="dossier-status-line"><Pill tone={statusTone(f["Estado del proceso"])}>{f["Estado del proceso"]||"Sin estado"}</Pill><span>{f["Código PL definitivo"]||"Código comercial pendiente"}</span></div>{[["RESUMEN DE EVALUACIÓN",f["Resumen de evaluación"]],["PENDIENTES",f["Pendientes principales"]],["NOTAS INTERNAS",f["Notas internas"]]].map(([label,value])=><div className="dossier-longtext" key={label}><span>{label}</span><p>{value||"Sin registrar."}</p></div>)}</section>
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">05 / CONDICIONES</span><h2>Información económica</h2></div></div>{[["Precio pretendido",f["Precio pretendido por propietario"]],["Neto pretendido",f["Neto pretendido"]],["Precio estimado de mercado",f["Precio estimado de mercado"]],["Precio de publicación propuesto",f["Precio de publicación propuesto"]]].map(([k,v])=><div className="dossier-money-row" key={k}><span>{k}</span><b>{money(v)}</b></div>)}<div className="dossier-longtext"><span>MODALIDAD DE HONORARIOS</span><p>{f["Modalidad de honorarios"]||"A definir después de la evaluación"}</p></div></section>
+        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">03 / INSPECCIÓN</span><h2>Control físico y funcional</h2><p>Registrá cada control y su resultado.</p></div><span className="dossier-count">{inspections.length}</span></div>{inspections.length?inspections.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Área")||"Inspección"} · {field(r,"Elemento revisado")||field(r,"Registro de inspección")}</b><span>{field(r,"Estado")||"Sin estado"}</span><small>{field(r,"Detalle / observación")||"Sin observaciones"} · {fmtDate(field(r,"Fecha"))}</small></div>):<p className="dossier-empty">Todavía no hay registros de inspección.</p>}<p className="dossier-empty">La inspección se completa con observaciones y evidencias; no se presume que una revisión fue realizada.</p></section>
+        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">04 / ECONOMÍA</span><h2>Condiciones comerciales</h2></div></div>{[["Precio pretendido",f["Precio pretendido por propietario"]],["Neto pretendido",f["Neto pretendido"]],["Precio estimado de mercado",f["Precio estimado de mercado"]],["Precio de publicación propuesto",f["Precio de publicación propuesto"]]].map(([k,v])=><div className="dossier-money-row" key={k}><span>{k}</span><b>{money(v)}</b></div>)}<div className="dossier-longtext"><span>MODALIDAD DE HONORARIOS</span><p>{f["Modalidad de honorarios"]||"A definir después de la evaluación"}</p></div></section>
       </div>
+
+      
+      
+      <div className="dossier-columns dossier-check-columns">
+        
+        <section className="dossier-section dossier-check-section"><div className="dossier-section-head"><div><span className="eyebrow">05 / DOCUMENTACIÓN</span><h2>Documentación de la unidad</h2><p>Checklist completo para revisar cada elemento. No se marca como verificado automáticamente.</p></div></div><div className="dossier-checklist">{documentsRequired.map(([label,description])=>{const record=docRecord(label,null),status=docStatus(record),key="Documento::"+label;return <div className="dossier-check-row" key={label}><div className="dossier-check-copy"><b>{label}</b><small>{description}</small>{record&&field(record,"Observaciones")&&<p>{field(record,"Observaciones")}</p>}</div><select aria-label={"Estado de "+label} value={status} disabled={savingItem===key} onChange={e=>persistItem(label,({ "DNI del titular":"DNI titular","Título / CAT":"Título / CAT","Cédula":"Cédula","Informe de dominio":"Informe de dominio","Informe de infracciones":"Libre deuda / multas","Libre deuda / multas":"Libre deuda / multas","Patentes":"Patentes","Verificación física":"Verificación física","VTV / RTO":"Otro","DOC-01":"DOC-01","DOC-02":"DOC-02","DOC-03":"DOC-03","08 / transferencia":"08 / transferencia","Llaves y accesorios":"Otro"})[label],e.target.value))}>{["Pendiente","Solicitado","Recibido","Verificado","Observado","No corresponde"].map(v=><option key={v}>{v}</option>)}</select></div>;})}</div></section>
+        <section className="dossier-section dossier-check-section"><div className="dossier-section-head"><div><span className="eyebrow">06 / DEUDAS Y RESTRICCIONES</span><h2>Situación registral y deudas</h2><p>Marcá cada consulta. Si existe deuda, dejá importe, período, jurisdicción y comprobante en observaciones.</p></div></div><div className="dossier-checklist">{debtsRequired.map(([label,description])=>{const record=docRecord("DEUDA · "+label,"Otro"),status=docStatus(record),key="Otro::DEUDA · "+label;return <div className="dossier-check-row debt-row" key={label}><div className="dossier-check-copy"><b>{label}</b><small>{description}</small><input className="dossier-note-input" placeholder="Importe / período / jurisdicción / observaciones" value={notes[label]??field(record,"Observaciones")??""} onChange={e=>setNotes(s=>({...s,[label]:e.target.value}))} onBlur={()=>{if(record||notes[label])persistItem("DEUDA · "+label,"Otro",status,notes[label]||"");}}/></div><select aria-label={"Estado de "+label} value={status} disabled={savingItem===key} onChange={e=>persistItem("DEUDA · "+label,"Otro",e.target.value,notes[label]??field(record,"Observaciones")??"")}>{["Pendiente","Solicitado","Recibido","Verificado","Observado","No corresponde"].map(v=><option key={v}>{v}</option>)}</select></div>;})}</div></section>
+      </div>
+
       <div className="dossier-columns dossier-lower-columns">
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">06 / INSPECCIÓN</span><h2>Registros de inspección</h2></div><span className="dossier-count">{inspections.length}</span></div>{inspections.length?inspections.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Área")||"Inspección"}</b><span>{field(r,"Elemento revisado")||field(r,"Registro de inspección")}</span><small>{field(r,"Detalle / observación")||"Sin observaciones"} · {fmtDate(field(r,"Fecha"))}</small></div>):<p className="dossier-empty">Todavía no hay registros de inspección.</p>}</section>
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">07 / DOCUMENTACIÓN</span><h2>Documentos del vehículo</h2></div><span className="dossier-count">{documents.length}</span></div>{documents.length?documents.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Documento / consulta")||field(r,"Tipo")||"Documento"}</b><span>{field(r,"Tipo")||"—"} · {field(r,"Estado")||"Pendiente"}</span><small>{field(r,"Observaciones")||"Sin observaciones"}</small></div>):<p className="dossier-empty">No hay documentos cargados.</p>}</section>
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">08 / SEGUIMIENTO</span><h2>Actividad reciente</h2></div><span className="dossier-count">{followup.length}</span></div>{followup.length?followup.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Actividad")||"Actividad"}</b><span>{field(r,"Resultado / detalle")||field(r,"Próxima acción")||"Sin detalle"}</span><small>{fmtDate(field(r,"Fecha y hora"))} · {field(r,"Estado de tarea")||"—"}</small></div>):<p className="dossier-empty">No hay actividad registrada.</p>}</section>
-        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">09 / MERCADO</span><h2>Referencias vinculadas</h2></div><span className="dossier-count">{market.length}</span></div>{market.length?market.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Referencia")||"Referencia"}</b><span>{marketMoney(r)}</span><small>{field(r,"Fuente")||"Fuente"} · {fmtDate(field(r,"Fecha de consulta"))}</small></div>):<p className="dossier-empty">No hay referencias vinculadas.</p>}</section>
+        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">07 / SEGUIMIENTO</span><h2>Actividad reciente</h2></div><span className="dossier-count">{followup.length}</span></div>{followup.length?followup.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Actividad")||"Actividad"}</b><span>{field(r,"Resultado / detalle")||field(r,"Próxima acción")||"Sin detalle"}</span><small>{fmtDate(field(r,"Fecha y hora"))} · {field(r,"Estado de tarea")||"—"}</small></div>):<p className="dossier-empty">No hay actividad registrada.</p>}</section>
+        <section className="dossier-section"><div className="dossier-section-head"><div><span className="eyebrow">08 / MERCADO</span><h2>Referencias vinculadas</h2></div><span className="dossier-count">{market.length}</span></div>{market.length?market.map(r=><div className="dossier-record-row" key={r.id}><b>{field(r,"Referencia")||"Referencia"}</b><span>{marketMoney(r)}</span><small>{field(r,"Fuente")||"Fuente"} · {fmtDate(field(r,"Fecha de consulta"))}</small></div>):<p className="dossier-empty">No hay referencias vinculadas.</p>}</section>
       </div>
       <footer className="dossier-footer"><span>PITLANE · YERBA BUENA · TUCUMÁN</span><button className="button secondary" onClick={onClose}>Cerrar carpeta</button></footer>
     </div></article></div>;
 }
+
 function DataModal({modal,onClose,onSave,saving}) {
   const isValue=modal.type==="value",isVehicle=modal.type==="vehicle",isGeneric=modal.type==="generic";
   const [values,setValues]=useState(()=>{if(isVehicle)return {...(modal.record?.fields||{})};return {};});
