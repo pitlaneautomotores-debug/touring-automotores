@@ -227,6 +227,7 @@ function CaptureWizard({onSave,saving}) {
       {error&&<div className="inline-error">{error}</div>}
       <div className="capture-actions"><div><button className="text-button" onClick={()=>{localStorage.removeItem("pitlane-capture-draft-v2");setForm({});setStep(0);}}>Descartar borrador</button><span className="autosave"><CheckCircle2 size={13}/> Borrador guardado en este dispositivo</span></div><div>{step>0&&<button className="button secondary" onClick={previous}><ArrowLeft size={15}/> Anterior</button>}{step<5?<button className="button primary" onClick={next}>Continuar <ArrowRight size={15}/></button>:<button className="button primary" disabled={saving} onClick={submit}>{saving?"Guardando…":"Crear expediente"} <Check size={15}/></button>}</div></div>
       </div>
+      </div>
       <aside className="capture-aside"><div className="aside-card"><span className="eyebrow">ESTADO DEL EXPEDIENTE</span><div className="aside-status"><span className="state-light amber-light"/> En evaluación</div><p>La carpeta se conserva como trabajo interno hasta completar los controles y la aprobación.</p><div className="aside-rule"/><div className="aside-fact"><b>Sin código comercial</b><small>El código PL se asigna después de la aprobación.</small></div><div className="aside-fact"><b>Sin publicación automática</b><small>La autorización debe quedar registrada expresamente.</small></div></div></aside></div>
   </section>;
 }
