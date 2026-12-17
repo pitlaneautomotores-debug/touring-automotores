@@ -196,6 +196,33 @@ function App() {
     } finally {setPhotoUploading(false);}
   }
 
+  async function uploadVehicleDocument(vehicle,label,kind,file) {
+    if(!file)return;
+    if(file.size>3*1024*1024){notify("El archivo debe pesar hasta 3 MB.");return;}
+    const allowed=/^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/i;
+    if(!allowed.test(file.type)){notify("Formato no admitido. Usá PDF, JPG, PNG, WebP o HEIC.");return;}
+    setPhotoUploading(true);
+    try {
+      const existing=(data.documents||[]).find(r=>field(r,"Documento / consulta")===label&&field(r,"Tipo")===kind&&(field(r,"Vehículo")||[]).includes(vehicle.id));
+      let recordId=existing?.id;
+      if(!recordId){
+        const created=await api("documents","POST",{"Documento / consulta":label,"Tipo":kind,"Estado":"Recibido","Fecha de recepción":new Date().toISOString().slice(0,10),"Vehículo":[vehicle.id]});
+        recordId=created.record?.id;
+      } else {
+        await api("documents","PATCH",{"Estado":"Recibido","Fecha de recepción":new Date().toISOString().slice(0,10)},recordId);
+      }
+      if(!recordId)throw new Error("No se pudo crear el registro documental.");
+      const buffer=await file.arrayBuffer();
+      let binary="";const bytes=new Uint8Array(buffer);for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+      const response=await fetch("/api/vehicle-document",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({documentRecordId:recordId,filename:file.name,contentType:file.type||"application/octet-stream",file:btoa(binary)})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"No se pudo adjuntar el documento.");
+      await refresh();
+      notify("Documento adjuntado. Estado actualizado a Recibido.");
+    }catch(error){await refresh();notify(error.message||"No se pudo cargar el documento.");}
+    finally{setPhotoUploading(false);}
+  }
+
   async function searchValumotor(e){
     e?.preventDefault?.();
     const q=valumotorQuery.trim();
@@ -354,7 +381,7 @@ function App() {
       {loadError&&<div className="data-warning"><CircleAlert size={15}/><span>Algunas fuentes no respondieron: {loadError}</span><button onClick={refresh}>Reintentar</button></div>}
       {active==="home"&&renderHome()}{active==="stock"&&renderStock()}{active==="values"&&renderValues()}{active==="cases"&&renderCases()}{active==="operations"&&renderOperations()}{active==="capture"&&renderCapture()}{active==="inbox"&&renderInbox()}
     </main>
-    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} onSaveInspection={async(fields,id)=>{const ok=await save("inspections",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
+    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} onUploadDocument={uploadVehicleDocument} onSaveInspection={async(fields,id)=>{const ok=await save("inspections",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
     {modal&&<DataModal modal={modal} onClose={()=>setModal(null)} onSave={save} saving={saving}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
