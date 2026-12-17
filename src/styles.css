@@ -265,3 +265,16 @@ body{background:var(--bg);color:var(--text)}
 .stock-preview-specs b{font-size:11px;color:var(--text);text-align:right}
 .stock-preview-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:17px;border-top:1px solid var(--line)}
 @media(max-width:620px){.dollar-strip{gap:13px}.dollar-strip>div:first-child{width:100%}.dollar-quote{padding-left:0;border-left:0}.stock-preview-content{padding:20px 16px}.stock-preview-specs{gap:7px}.stock-preview-specs>div{padding:9px}.stock-preview-footer{align-items:flex-start;flex-direction:column}.stock-preview-footer .button{width:100%;justify-content:center}}
+
+/* Mobile navigation: keep labels and icons in separate, aligned elements */
+.mobile-dock{display:none}
+@media(max-width:850px){
+ .mobile-dock{position:fixed;z-index:30;left:12px;right:12px;bottom:max(10px,env(safe-area-inset-bottom));height:66px;padding:5px 7px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:2px;background:#171b16f5;border:1px solid #3a3d32;border-radius:15px;box-shadow:0 12px 36px #0008;backdrop-filter:blur(16px)}
+ .mobile-dock button{min-width:0;height:54px;padding:4px 1px;border:0;border-radius:9px;background:transparent;color:#a9ad9f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:500 9px/1.1 Manrope,sans-serif;white-space:nowrap}
+ .mobile-dock button svg{display:block;width:19px;height:19px;flex:none;stroke-width:1.8}
+ .mobile-dock button span{display:block;line-height:1.1}
+ .mobile-dock button.active{background:#2b2e23;color:#e0cfa9}
+ .mobile-dock button.active svg{color:#e0cfa9}
+ .main-area{padding-bottom:88px}
+}
+@media(max-width:380px){.mobile-dock{left:7px;right:7px}.mobile-dock button{font-size:8px}}
