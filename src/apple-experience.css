@@ -316,3 +316,24 @@ td{padding:17px 19px;font-size:11px}
 .workspace[data-theme="light"] .dossier-form-group h3,.workspace[data-theme="light"] .dossier-check-copy b{color:#1f2c3a}
 .workspace[data-theme="light"] .dossier-check-row{border-color:rgba(25,39,57,.09)}
 .workspace[data-theme="light"] .dossier-check-row select,.workspace[data-theme="light"] .dossier-note-input{background:rgba(255,255,255,.92);border-color:rgba(25,39,57,.14);color:#263342}
+
+
+/* Document status is derived from actual Airtable attachments */
+.dossier-document-row{grid-template-columns:minmax(0,1fr) minmax(132px,170px);align-items:start}
+.dossier-document-action{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.dossier-auto-status{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;border:1px solid var(--pl-line);border-radius:999px;font-size:10px;font-weight:650;white-space:nowrap}
+.dossier-auto-status i{width:7px;height:7px;border-radius:50%;background:#8b929c}
+.dossier-auto-status.is-pending{color:var(--pl-muted);background:rgba(135,145,158,.07)}
+.dossier-auto-status.is-received{color:#7acb9a;background:rgba(72,168,111,.1);border-color:rgba(72,168,111,.24)}
+.dossier-auto-status.is-received i{background:#4fba7b;box-shadow:0 0 0 3px rgba(79,186,123,.13)}
+.dossier-document-upload{width:100%;justify-content:center;text-align:center;white-space:normal;min-height:36px}
+.dossier-document-file{display:inline-flex;align-items:center;gap:6px;width:fit-content;max-width:100%;font-size:10px;color:var(--pl-accent);text-decoration:none;overflow-wrap:anywhere}
+.dossier-document-file:hover{text-decoration:underline}
+@media(max-width:760px){
+ .dossier-document-row{grid-template-columns:minmax(0,1fr) 118px;gap:8px}
+ .dossier-document-action{gap:6px}
+ .dossier-auto-status{font-size:9px;padding:6px 7px}
+ .dossier-document-upload{font-size:9px;padding:7px 5px}
+}
+.workspace[data-theme="light"] .dossier-auto-status.is-pending{color:#718092;background:rgba(35,53,75,.04)}
+.workspace[data-theme="light"] .dossier-auto-status.is-received{color:#267b4a;background:rgba(72,168,111,.09)}
