@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/inbox",
-      "destination": "https://pitlane-bot.vercel.app/inbox.html"
+      "destination": "/inbox.html"
     }
   ]
 }
