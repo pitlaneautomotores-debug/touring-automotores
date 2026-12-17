@@ -12,12 +12,12 @@ const API = "/api/data";
 const INFOAUTO_URL = "https://www.infoauto.com.ar/";
 const nav = [
   { id: "home", label: "Inicio", icon: LayoutDashboard, group: "workspace" },
+  { id: "capture", label: "Captación", icon: Plus, group: "workspace" },
   { id: "inbox", label: "Inbox", icon: Inbox, group: "workspace", hint: "Mensajes multicanal" },
-  { id: "stock", label: "Stock", icon: CarFront, group: "inventory" },
-  { id: "values", label: "Valores", icon: Gauge, group: "inventory" },
-  { id: "cases", label: "Expedientes", icon: ClipboardList, group: "management" },
+  { id: "stock", label: "Stock", icon: CarFront, group: "vehicles" },
+  { id: "cases", label: "Expedientes", icon: ClipboardList, group: "vehicles" },
   { id: "operations", label: "Operación", icon: Activity, group: "management" },
-  { id: "capture", label: "Captación", icon: Plus, group: "management" },
+  { id: "values", label: "Valores", icon: Gauge, group: "management" },
 ];
 function routeFromPath(pathname) {
   const path = String(pathname || "/").replace(/\/+$/, "") || "/";
@@ -128,6 +128,9 @@ function App() {
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState("Todos");
   const [selected,setSelected]=useState(null);
+  const [stockPreview,setStockPreview]=useState(false);
+  const [dollarQuotes,setDollarQuotes]=useState([]);
+  const [dollarError,setDollarError]=useState("");
   const [modal,setModal]=useState(null);
   const [saving,setSaving]=useState(false);
   const [operationTab,setOperationTab]=useState("followup");
@@ -147,6 +150,7 @@ function App() {
   useEffect(()=>{let live=true;fetch("/api/session",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(live)setAuthenticated(Boolean(d.authenticated));}).catch(()=>{if(live)setAuthError("No se pudo comprobar la sesión.");}).finally(()=>{if(live)setChecking(false);});return()=>{live=false;};},[]);
   useEffect(()=>{const syncRoute=()=>{setActive(routeFromPath(window.location.pathname));setMenuOpen(false);setSelected(null);setModal(null);};window.addEventListener("popstate",syncRoute);return()=>window.removeEventListener("popstate",syncRoute);},[]);
   useEffect(()=>{if(authenticated)refresh();},[authenticated]);
+  useEffect(()=>{if(!authenticated)return;let live=true;fetch("/api/dollar",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{if(!live)return;if(!Array.isArray(d.quotes))throw new Error(d.error||"Cotización no disponible");setDollarQuotes(d.quotes);setDollarError("");}).catch(e=>{if(live)setDollarError(e.message||"No se pudo consultar el dólar.");});return()=>{live=false;};},[authenticated]);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem("pitlane-theme",theme);}catch{}},[theme]);
   useEffect(()=>{const onKeyDown=e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();document.querySelector(".global-search input")?.focus();}if(e.key==="Escape")setGlobalSearch("");};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
   async function refresh() {
@@ -292,7 +296,7 @@ function App() {
 
   const go=id=>{const nextPath=pathForRoute(id);if(window.location.pathname!==nextPath)window.history.pushState({section:id},"",nextPath);setActive(id);setMenuOpen(false);setQuery("");setFilter("Todos");setSelected(null);setModal(null);};
   const pageAction=(label,fn,icon=Plus)=>{const Icon=icon;return <button className="button primary" onClick={fn}><Icon size={16}/>{label}</button>;};
-  const openVehicle=(r)=>setSelected(r);
+  const openVehicle=(r)=>{setStockPreview(false);setSelected(r);};
   const renderHome=()=> {
     const now=new Date();
     const todayKey=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
@@ -304,10 +308,11 @@ function App() {
     const overdueTasks=scheduled.filter(r=>taskDate(r)<todayKey);
     const channelCounts=["WhatsApp","Instagram","Facebook","Marketplace","Otro"].map(channel=>({channel,count:data.leads.filter(r=>String(field(r,"Origen")||"").toLowerCase().includes(channel.toLowerCase())).length}));
     const totalLeads=data.leads.length;
-    const createTask=()=>{setOperationTab("followup");setModal({type:"generic",table:"followup",fields:["Actividad","Fecha y hora","Tipo","Canal","Resultado / detalle","Próxima acción","Fecha límite","Estado de tarea","Responsable"],title:"Agendar actividad"});};
-    const taskRow=r=><div className="agenda-row" key={r.id}><span className="agenda-marker"/><div className="agenda-copy"><b>{field(r,"Actividad")||"Actividad"}</b><small>{field(r,"Próxima acción")||field(r,"Resultado / detalle")||field(r,"Tipo")||"Sin detalle adicional"}</small></div><span className="agenda-time">{field(r,"Fecha y hora")?new Date(field(r,"Fecha y hora")).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):fmtDate(taskDate(r))}</span></div>;
+    const createTask=()=>{setOperationTab("followup");setModal({type:"generic",table:"followup",fields:["Actividad","Fecha y hora","Tipo","Responsable","Vehículo"],title:"Agendar actividad"});};
+    const taskRow=r=><div className="agenda-row" key={r.id}><span className="agenda-marker"/><div className="agenda-copy"><b>{field(r,"Actividad")||"Actividad"}</b><small>{[field(r,"Tipo"),field(r,"Responsable")].filter(Boolean).join(" · ")||"Actividad programada"}</small></div><span className="agenda-time">{field(r,"Fecha y hora")?new Date(field(r,"Fecha y hora")).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):fmtDate(taskDate(r))}</span></div>;
     return <section className="page home-workspace">
       <div className="home-heading"><div><span className="eyebrow">PITLANE / CENTRO DE MANDO</span><h1>Buen día.</h1><p className="home-date"><CalendarDays size={15}/>{dateLabel}</p></div><div className="home-heading-actions"><button className="button secondary" onClick={()=>go("operations")}><CalendarDays size={15}/> Agenda</button><button className="button primary" onClick={createTask}><Plus size={16}/> Agendar actividad</button></div></div>
+      <div className="dollar-strip"><div><span className="eyebrow">COTIZACIÓN DEL DÓLAR · HOY</span><small>{dollarError||"Referencia informativa · DolarAPI"}</small></div>{dollarQuotes.length?dollarQuotes.map(q=><div className="dollar-quote" key={q.name}><span>{q.name}</span><b>{money(q.buy)}</b><small>Venta {money(q.sell)}</small></div>):<span className="dollar-loading">{dollarError?"Sin cotización disponible":"Consultando…"}</span>}</div>
       <div className="home-kpis">
         <button className="home-kpi" onClick={()=>go("stock")}><span>STOCK ACTIVO</span><strong>{stockVehicles.length}</strong><small>Vehículos en cartera</small><CarFront/></button>
         <button className="home-kpi" onClick={()=>go("cases")}><span>EXPEDIENTES ACTIVOS</span><strong>{activeCases.length}</strong><small>En proceso</small><ClipboardList/></button>
@@ -323,7 +328,7 @@ function App() {
         </section>
         <section className="home-panel upcoming-panel">
           <div className="home-panel-head"><div><span className="eyebrow">CALENDARIO</span><h2>Próximas actividades</h2><p>Lo que ya coordinaste para los siguientes días.</p></div><button className="icon-action" onClick={()=>{go("operations");setOperationTab("followup");}} title="Abrir agenda"><ArrowUpRight size={16}/></button></div>
-          {upcomingTasks.length?upcomingTasks.map(r=><div className="upcoming-row" key={r.id}><div className="upcoming-date"><b>{new Date(taskDate(r)+"T12:00:00").toLocaleDateString("es-AR",{day:"2-digit"})}</b><small>{new Date(taskDate(r)+"T12:00:00").toLocaleDateString("es-AR",{month:"short"})}</small></div><div className="agenda-copy"><b>{field(r,"Actividad")||"Actividad"}</b><small>{field(r,"Próxima acción")||field(r,"Tipo")||"Actividad programada"}</small></div><span className="agenda-time">{field(r,"Fecha y hora")?new Date(field(r,"Fecha y hora")).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):""}</span></div>):<div className="upcoming-empty">Todavía no hay actividades futuras con fecha asignada.</div>}
+          {upcomingTasks.length?upcomingTasks.map(r=><div className="upcoming-row" key={r.id}><div className="upcoming-date"><b>{new Date(taskDate(r)+"T12:00:00").toLocaleDateString("es-AR",{day:"2-digit"})}</b><small>{new Date(taskDate(r)+"T12:00:00").toLocaleDateString("es-AR",{month:"short"})}</small></div><div className="agenda-copy"><b>{field(r,"Actividad")||"Actividad"}</b><small>{[field(r,"Tipo"),field(r,"Responsable")].filter(Boolean).join(" · ")||"Actividad programada"}</small></div><span className="agenda-time">{field(r,"Fecha y hora")?new Date(field(r,"Fecha y hora")).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):""}</span></div>):<div className="upcoming-empty">Todavía no hay actividades futuras con fecha asignada.</div>}
           <button className="button secondary small upcoming-add" onClick={createTask}><Plus size={14}/> Programar actividad</button>
         </section>
       </div>
@@ -345,7 +350,7 @@ function App() {
   const renderStock=()=> <section className="page">
     <PageHeader eyebrow="INVENTARIO / UNIDADES" title="Stock" description="Vista interna de todas las unidades activas: en evaluación, aprobadas y publicadas." action={pageAction("Nuevo expediente",()=>go("capture"))}/>
     <div className="source-note"><Database size={14}/> Stock interno conectado a Airtable. La presencia en esta pantalla no implica autorización de publicación; el catálogo público conserva su circuito independiente en Google Sheets.</div><div className="stock-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar marca, modelo o versión…"/></div><span className="count-label">{stockVehicles.length} unidades activas · {published.filter(v=>field(v,"Estado del proceso")!=="Vendido").length} publicadas</span></div>
-    {stockVehicles.filter(v=>{const q=query.toLowerCase();return !q||[field(v,"Marca"),field(v,"Modelo"),field(v,"Versión"),field(v,"Patente")].join(" ").toLowerCase().includes(q);}).length? <div className="stock-grid">{stockVehicles.filter(v=>{const q=query.toLowerCase();return !q||[field(v,"Marca"),field(v,"Modelo"),field(v,"Versión"),field(v,"Patente")].join(" ").toLowerCase().includes(q);}).map(v=>{const photo=photoFor(v.id);const economic=field(v,"Precio de publicación propuesto")||field(v,"Precio pretendido por propietario")||field(v,"Neto pretendido");return <button className="stock-card" key={v.id} onClick={()=>openVehicle(v)}><div className="stock-image">{photo?<img src={photo} alt={recTitle(v)}/>:<><VehicleArt compact/><span className="photo-missing"><ImagePlus size={13}/> Foto pendiente</span></>}</div><div className="stock-card-body"><div className="stock-card-top"><Pill tone={statusTone(field(v,"Estado del proceso"))}>{field(v,"Estado del proceso")||"Sin estado"}</Pill><span className="stock-code">{field(v,"Código PL definitivo")||field(v,"Expediente")}</span></div><h3>{[field(v,"Marca"),field(v,"Modelo")].filter(Boolean).join(" ")}</h3><p>{[field(v,"Versión"),field(v,"Año")].filter(Boolean).join(" · ")}</p><div className="stock-specs"><span><Gauge size={13}/>{field(v,"Kilometraje")?Number(field(v,"Kilometraje")).toLocaleString("es-AR")+" km":"Km a confirmar"}</span><b>{money(economic)}</b></div></div></button>;})}</div>:<EmptyState icon={CarFront} title="No hay unidades activas" description="Las captaciones nuevas aparecen acá al guardarse como expedientes. Las unidades entregadas o descartadas quedan fuera de Stock." action={<button className="button secondary" onClick={()=>go("cases")}>Revisar expedientes <ArrowRight size={14}/></button>}/>}
+    {stockVehicles.filter(v=>{const q=query.toLowerCase();return !q||[field(v,"Marca"),field(v,"Modelo"),field(v,"Versión"),field(v,"Patente")].join(" ").toLowerCase().includes(q);}).length? <div className="stock-grid">{stockVehicles.filter(v=>{const q=query.toLowerCase();return !q||[field(v,"Marca"),field(v,"Modelo"),field(v,"Versión"),field(v,"Patente")].join(" ").toLowerCase().includes(q);}).map(v=>{const photo=photoFor(v.id);const economic=field(v,"Precio de publicación propuesto")||field(v,"Precio pretendido por propietario")||field(v,"Neto pretendido");return <button className="stock-card" key={v.id} onClick={()=>{setSelected(v);setStockPreview(true);}}><div className="stock-image">{photo?<img src={photo} alt={recTitle(v)}/>:<><VehicleArt compact/><span className="photo-missing"><ImagePlus size={13}/> Foto pendiente</span></>}</div><div className="stock-card-body"><div className="stock-card-top"><Pill tone={statusTone(field(v,"Estado del proceso"))}>{field(v,"Estado del proceso")||"Sin estado"}</Pill><span className="stock-code">{field(v,"Código PL definitivo")||field(v,"Expediente")}</span></div><h3>{[field(v,"Marca"),field(v,"Modelo")].filter(Boolean).join(" ")}</h3><p>{[field(v,"Versión"),field(v,"Año")].filter(Boolean).join(" · ")}</p><div className="stock-specs"><span><Gauge size={13}/>{field(v,"Kilometraje")?Number(field(v,"Kilometraje")).toLocaleString("es-AR")+" km":"Km a confirmar"}</span><b>{money(economic)}</b></div></div></button>;})}</div>:<EmptyState icon={CarFront} title="No hay unidades activas" description="Las captaciones nuevas aparecen acá al guardarse como expedientes. Las unidades entregadas o descartadas quedan fuera de Stock." action={<button className="button secondary" onClick={()=>go("cases")}>Revisar expedientes <ArrowRight size={14}/></button>}/>}
   </section>;
 
   const renderValues=()=> <section className="page">
@@ -404,7 +409,7 @@ function App() {
     {menuOpen&&<button className="mobile-scrim" onClick={()=>setMenuOpen(false)} aria-label="Cerrar menú"/>}
     <aside className={"sidebar"+(menuOpen?" open":"")}><div className="sidebar-brand"><span className="brand-mark">P</span><span className="brand-name">PITLANE</span><button className="sidebar-close" onClick={()=>setMenuOpen(false)}><X size={17}/></button></div><div className="workspace-badge"><span className="workspace-avatar">PL</span><span><b>Operations</b><small>Espacio privado</small></span><ChevronDown size={14}/></div>
       <div className="nav-section"><span>WORKSPACE</span>{nav.filter(n=>n.group==="workspace").map(({id,label,icon:Icon})=><button key={id} className={"nav-button nav-"+id+(active===id?" active":"")} onClick={()=>go(id)}><Icon size={17}/>{label}{id==="inbox"&&<i className="nav-dot"/>}</button>)}</div>
-      <div className="nav-section"><span>INVENTARIO</span>{nav.filter(n=>n.group==="inventory").map(({id,label,icon:Icon})=><button key={id} className={"nav-button nav-"+id+(active===id?" active":"")} onClick={()=>go(id)}><Icon size={17}/>{label}</button>)}</div>
+      <div className="nav-section"><span>VEHÍCULOS</span>{nav.filter(n=>n.group==="vehicles").map(({id,label,icon:Icon})=><button key={id} className={"nav-button nav-"+id+(active===id?" active":"")} onClick={()=>go(id)}><Icon size={17}/>{label}</button>)}</div>
       <div className="nav-section"><span>GESTIÓN</span>{nav.filter(n=>n.group==="management").map(({id,label,icon:Icon})=><button key={id} className={"nav-button nav-"+id+(active===id?" active":"")} onClick={()=>go(id)}><Icon size={17}/>{label}</button>)}</div>
       <div className="sidebar-bottom"><div className="system-state"><span className="state-light"/><span><b>Sesión activa</b><small>Datos protegidos</small></span></div><button className="nav-button logout" onClick={signOut}><LogOut size={16}/> Cerrar sesión</button><div className="profile-chip"><span className="profile-avatar">P</span><span><b>Administrador</b><small>Pitlane · Yerba Buena</small></span><MoreHorizontal size={16}/></div></div>
     </aside>
@@ -413,7 +418,8 @@ function App() {
       {loadError&&<div className="data-warning"><CircleAlert size={15}/><span>Algunas fuentes no respondieron: {loadError}</span><button onClick={refresh}>Reintentar</button></div>}
       {active==="home"&&renderHome()}{active==="stock"&&renderStock()}{active==="values"&&renderValues()}{active==="cases"&&renderCases()}{active==="operations"&&renderOperations()}{active==="capture"&&renderCapture()}{active==="inbox"&&renderInbox()}
     </main>
-    {selected&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} onUploadDocument={uploadVehicleDocument} onSaveInspection={async(fields,id)=>{const ok=await save("inspections",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
+    {selected&&stockPreview?<StockVehiclePreview vehicle={selected} photo={photoFor(selected.id)} onClose={()=>{setSelected(null);setStockPreview(false);}} onOpenFolder={()=>setStockPreview(false)}/>:null}
+    {selected&&!stockPreview&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} onUploadDocument={uploadVehicleDocument} onSaveInspection={async(fields,id)=>{const ok=await save("inspections",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
     {modal&&<DataModal modal={modal} onClose={()=>setModal(null)} onSave={save} saving={saving}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
@@ -446,6 +452,12 @@ function CaptureWizard({onSave,saving}) {
       </div>
       <aside className="capture-aside"><div className="aside-card"><span className="eyebrow">ESTADO DEL EXPEDIENTE</span><div className="aside-status"><span className="state-light amber-light"/> En evaluación</div><p>La carpeta se conserva como trabajo interno hasta completar los controles y la aprobación.</p><div className="aside-rule"/><div className="aside-fact"><b>Sin código comercial</b><small>El código PL se asigna después de la aprobación.</small></div><div className="aside-fact"><b>Sin publicación automática</b><small>La autorización debe quedar registrada expresamente.</small></div></div></aside></div>
   </section>;
+}
+
+function StockVehiclePreview({vehicle,photo,onClose,onOpenFolder}) {
+  const f=vehicle.fields||{};
+  const specs=[["Año",f["Año"]],["Versión",f["Versión"]],["Dominio",f["Patente"]],["Kilometraje",f["Kilometraje"]?Number(f["Kilometraje"]).toLocaleString("es-AR")+" km":""],["Combustible",f["Combustible"]],["Transmisión",f["Transmisión"]],["Tracción",f["Tracción"]],["Color",f["Color"]]];
+  return <div className="drawer-scrim" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><article className="vehicle-drawer stock-preview"><header className="dossier-topbar"><div className="dossier-brand"><span className="brand-mark">P</span><span>PITLANE <small>· STOCK</small></span></div><button className="icon-action" onClick={onClose}><X size={18}/></button></header><div className="stock-preview-hero">{photo?<img src={photo} alt={[f.Marca,f.Modelo].filter(Boolean).join(" ")}/>:<VehicleArt/>}</div><div className="stock-preview-content"><span className="eyebrow">FICHA DE UNIDAD</span><h1>{[f.Marca,f.Modelo].filter(Boolean).join(" ")||"Vehículo"}</h1><p>{[f.Versión,f["Año"],f.Patente].filter(Boolean).join(" · ")}</p><div className="stock-preview-specs">{specs.filter(([,v])=>v!==""&&v!=null).map(([k,v])=><div key={k}><span>{k}</span><b>{v}</b></div>)}</div><div className="stock-preview-footer"><Pill tone={statusTone(f["Estado del proceso"])}>{f["Estado del proceso"]||"Sin estado"}</Pill><button className="button primary" onClick={onOpenFolder}>Abrir expediente completo <ArrowUpRight size={15}/></button></div></div></article></div>;
 }
 
 function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],followup=[],market=[],onClose,onEdit,onUpload,onRefresh,uploading,onSaveVehicle,onSaveDocument,onUploadDocument,onSaveInspection}) {
