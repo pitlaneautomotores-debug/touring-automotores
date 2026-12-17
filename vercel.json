@@ -2,5 +2,22 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
-  "alias": ["pitlane-automotores.vercel.app"]
+  "rewrites": [
+    {
+      "source": "/inbox",
+      "destination": "https://pitlane-bot.vercel.app/inbox.html"
+    },
+    {
+      "source": "/api/inbox-data",
+      "destination": "https://pitlane-bot.vercel.app/api/inbox-data"
+    },
+    {
+      "source": "/api/inbox-login",
+      "destination": "https://pitlane-bot.vercel.app/api/inbox-login"
+    },
+    {
+      "source": "/api/inbox-send",
+      "destination": "https://pitlane-bot.vercel.app/api/inbox-send"
+    }
+  ]
 }
