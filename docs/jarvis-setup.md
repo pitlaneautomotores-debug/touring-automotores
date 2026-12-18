@@ -37,6 +37,7 @@ No pegar secretos en el repositorio, el frontend, Notion ni el chat.
 Jarvis puede consultar, crear y actualizar registros de Notion en los módulos listados. Para modificar un registro debe buscarlo primero y usar el ID exacto. No hay herramienta de borrado. No publica vehículos ni envía mensajes externos. La asignación de código comercial queda condicionada a la aprobación de captación.
 
 Herramientas disponibles:
+- `buscar_conversaciones`, `consultar_mensajes` y `enviar_respuesta` para el Inbox multicanal. El envío exige que Jarvis muestre el texto y reciba una confirmación verbal en el turno siguiente.
 - `listar_pendientes`
 - `consultar_catalogo`
 - `buscar_registros`
