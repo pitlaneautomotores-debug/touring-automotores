@@ -13,7 +13,7 @@ Inicio, Captación, Inbox, Jarvis, Stock, Expedientes, Operación y Valores.
 - Vercel: hosting y backend privado.
 - Meta: mensajería multicanal mediante el proyecto Pitlane Bot.
 - Supabase: no retirar hasta verificar los usos de almacenamiento y backend.
-- Airtable: la capa de datos principal se reemplaza por Notion; quedan pendientes los endpoints heredados de adjuntos.
+- Airtable: eliminado del código del Workspace; expedientes, clientes y adjuntos pasan a Notion.
 
 ## Desarrollo
 
