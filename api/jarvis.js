@@ -223,6 +223,7 @@ async function actualizarRegistro(table, recordId, fields) {
   if (!/^[0-9a-f-]{32,36}$/i.test(String(recordId || ""))) return { error: "Necesito el identificador exacto del registro. Buscalo antes de modificarlo." };
   const properties = workspaceData.buildProperties(table, fields || {});
   if (!Object.keys(properties).length) return { error: "No hay campos válidos para actualizar." };
+  let assignedCode = "";
   if (table === "vehicles") {
     const current = await workspaceData.notion("pages/" + recordId);
     const currentStatus = current.properties?.["Estado comercial"]?.status?.name || "";
@@ -236,6 +237,7 @@ async function actualizarRegistro(table, recordId, fields) {
     if (!commercialCode && codeStatuses.includes(nextStatus)) {
       commercialCode = await workspaceData.nextCommercialCode();
       Object.assign(properties, workspaceData.buildProperties("vehicles", { "Código PL definitivo": commercialCode }));
+      assignedCode = commercialCode;
     }
     if (fields?.["Código PL definitivo"] && !codeStatuses.includes(nextStatus)) return { error: "Primero aprobá la captación; recién entonces se asigna el código comercial." };
     if (["Aprobado para publicar","Publicado"].includes(nextStatus) && !authorization) return { error: "Falta registrar la autorización expresa de publicación (DOC-02). No se cambió el estado." };
@@ -244,7 +246,7 @@ async function actualizarRegistro(table, recordId, fields) {
     if (nextStatus === "Publicado" && !["Aprobado para publicar","Publicado"].includes(currentStatus)) return { error: "Solo podés marcarlo como publicado si ya está Aprobado para publicar. Jarvis no publica el anuncio en la web." };
   }
   const page = await workspaceData.notion("pages/" + recordId, { method: "PATCH", body: JSON.stringify({ properties }) });
-  return { actualizado: true, modulo: table, id: page.id, url: page.url, ...(table === "vehicles" && properties["Código comercial"] ? { codigoComercial: commercialCode } : {}) };
+  return { actualizado: true, modulo: table, id: page.id, url: page.url, ...(assignedCode ? { codigoComercial: assignedCode } : {}) };
 }
 async function inboxRequest(path, req, options = {}) {
   const response = await fetch("https://pitlane-bot.vercel.app/api/" + path, {
