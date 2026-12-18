@@ -7,6 +7,7 @@
 - Transcripción en backend mediante OpenAI Audio Transcriptions.
 - Respuesta mediante OpenAI Responses API.
 - Herramienta de solo lectura listar_pendientes, conectada a la fuente de datos Notion Actividad activa · tablero.
+- Herramienta de solo lectura consultar_catalogo, conectada al CSV publicado de Google Sheets (pestaña gid=1001). No usa ni modifica SHEETS_WEBHOOK_URL.
 - Voz de salida mediante SpeechSynthesis del navegador, activada desde la interacción inicial del usuario.
 - No se guardan archivos de audio ni transcripciones en una base de datos de PITLANE. El texto de los dos últimos intercambios se conserva temporalmente en una cookie cifrada durante un máximo de 8 horas; OpenAI Responses se invoca con store=false.
 - No se implementan escrituras, envío de mensajes, automatizaciones ni acceso a Airtable.
@@ -26,9 +27,13 @@ La integración interna debe tener permiso de lectura de contenido y acceso comp
 
 La herramienta consulta:
 - Activa = true
-- Estado != Hecha
+- Estado = Por hacer o En curso
 
 Devuelve actividad, estado, prioridad, área, fecha objetivo, resultado esperado y URL de la página.
+
+## Catálogo de Google Sheets
+
+La herramienta consultar_catalogo lee el CSV público que ya utiliza Donna. El código de origen de pitlane-bot confirma la pestaña gid=1001 y el mapeo posicional: ID (0), marca (1), modelo (2), versión (3), año (4), kilómetros (5), precio (6), moneda (7), caja (8) y descripción (10). Solo devuelve filas con ID, marca, modelo y precio válido. La búsqueda es de solo lectura y no llama al webhook SHEETS_WEBHOOK_URL.
 
 ## Límites de la primera versión
 
@@ -46,4 +51,5 @@ Después de configurar las variables en Preview:
 3. Permitir acceso al micrófono.
 4. Preguntar por los pendientes activos.
 5. Verificar que el transcript coincide con lo dicho y que la respuesta refleja las filas reales de Notion.
-6. Confirmar que la respuesta se reproduce en voz alta.
+6. Preguntar por un modelo del catálogo y verificar que la respuesta coincide con Google Sheets.
+7. Confirmar que la respuesta se reproduce en voz alta.
