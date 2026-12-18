@@ -208,7 +208,8 @@ async function crearRegistro(table, fields) {
   if (!Object.keys(properties).length) return { error: "No hay campos válidos para crear el registro." };
   if (table === "vehicles") {
     if (!fields?.Expediente || !fields?.Marca || !fields?.Modelo) return { error: "Para crear un expediente necesito nombre, marca y modelo." };
-    if (fields["Código PL definitivo"]) return { error: "No se puede asignar código comercial antes de aprobar la captación." };\n    if (["Aprobado para publicar","Publicado"].includes(fields["Estado del proceso"])) return { error: "Primero creá y aprobá el expediente; luego registrá DOC-02 y el código comercial." };
+    if (fields["Código PL definitivo"]) return { error: "No se puede asignar código comercial antes de aprobar la captación." };
+    if (["Aprobado para publicar","Publicado"].includes(fields["Estado del proceso"])) return { error: "Primero creá y aprobá el expediente; luego registrá DOC-02 y el código comercial." };
     if (!fields["Estado del proceso"]) properties["Estado comercial"] = { status: { name: "En evaluación" } };
   }
   const page = await workspaceData.notion("pages", {
