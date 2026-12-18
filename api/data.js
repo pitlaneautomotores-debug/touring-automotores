@@ -357,16 +357,30 @@ module.exports = async function(req, res) {
     const fields = body.fields && typeof body.fields === "object" ? body.fields : {};
     const properties = buildProperties(table, fields);
     if (!Object.keys(properties).length) return json(res, 400, { error: "Completá al menos un campo válido." });
+    let result, currentPage = null, ownerWarning = null;
+    if (table === "vehicles" && req.method === "PATCH") {
+      const recordId = String(body.recordId || "");
+      if (!/^[0-9a-f-]{32,36}$/i.test(recordId)) return json(res, 400, { error: "Identificador de registro inválido." });
+      currentPage = await notion("pages/" + recordId);
+    }
     if (table === "vehicles") {
-      const status = fields["Estado del proceso"] || "En evaluación";
-      const allowed = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
-      if (fields["Código PL definitivo"] && !allowed.includes(status)) return json(res, 400, { error: "El código comercial solo se asigna después de aprobar la captación." });
+      const currentStatus = currentPage?.properties?.["Estado comercial"]?.status?.name || "";
+      const status = fields["Estado del proceso"] || currentStatus || "En evaluación";
+      const authorization = fields["Autorización de publicación"] !== undefined
+        ? Boolean(fields["Autorización de publicación"])
+        : Boolean(currentPage?.properties?.["Autorización de publicación"]?.checkbox);
+      const commercialCode = fields["Código PL definitivo"] || readValue(currentPage?.properties?.["Código comercial"], "text");
+      const codeStatuses = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
+      if (fields["Código PL definitivo"] && !codeStatuses.includes(status)) return json(res, 400, { error: "El código comercial solo se asigna después de aprobar la captación." });
+      if (["Aprobado para publicar","Publicado"].includes(status) && !authorization) return json(res, 400, { error: "No se puede avanzar sin autorización expresa de publicación registrada (DOC-02)." });
+      if (["Aprobado para publicar","Publicado"].includes(status) && !commercialCode) return json(res, 400, { error: "Primero asigná el código comercial después de aprobar la captación." });
+      if (status === "Aprobado para publicar" && !["Captación aprobada","Aprobado para publicar"].includes(currentStatus)) return json(res, 400, { error: "Primero debe estar en Captación aprobada." });
+      if (status === "Publicado" && !["Aprobado para publicar","Publicado"].includes(currentStatus)) return json(res, 400, { error: "Solo se puede marcar como publicado después de Aprobado para publicar. Esto no publica el vehículo en la web." });
       if (req.method === "POST") {
         if (!fields.Expediente || !fields.Marca || !fields.Modelo) return json(res, 400, { error: "Expediente, marca y modelo son obligatorios." });
         if (!fields["Estado del proceso"]) properties["Estado comercial"] = { status: { name: "En evaluación" } };
       }
     }
-    let result, currentPage = null, ownerWarning = null;
     if (req.method === "POST") {
       result = await notion("pages", {
         method: "POST",
@@ -375,7 +389,7 @@ module.exports = async function(req, res) {
     } else {
       const recordId = String(body.recordId || "");
       if (!/^[0-9a-f-]{32,36}$/i.test(recordId)) return json(res, 400, { error: "Identificador de registro inválido." });
-      if (table === "vehicles") currentPage = await notion("pages/" + recordId);
+      if (table === "vehicles" && !currentPage) currentPage = await notion("pages/" + recordId);
       if (table === "vehicles" && fields["Código PL definitivo"] && !fields["Estado del proceso"]) {
         const status = currentPage?.properties?.["Estado comercial"]?.status?.name;
         const allowed = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
