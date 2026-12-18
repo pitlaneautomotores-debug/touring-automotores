@@ -208,7 +208,7 @@ async function crearRegistro(table, fields) {
   if (!Object.keys(properties).length) return { error: "No hay campos válidos para crear el registro." };
   if (table === "vehicles") {
     if (!fields?.Expediente || !fields?.Marca || !fields?.Modelo) return { error: "Para crear un expediente necesito nombre, marca y modelo." };
-    if (fields["Código PL definitivo"]) return { error: "No se puede asignar código comercial antes de aprobar la captación." };
+    if (fields["Código PL definitivo"]) return { error: "No se puede asignar código comercial antes de aprobar la captación." };\n    if (["Aprobado para publicar","Publicado"].includes(fields["Estado del proceso"])) return { error: "Primero creá y aprobá el expediente; luego registrá DOC-02 y el código comercial." };
     if (!fields["Estado del proceso"]) properties["Estado comercial"] = { status: { name: "En evaluación" } };
   }
   const page = await workspaceData.notion("pages", {
@@ -222,12 +222,21 @@ async function actualizarRegistro(table, recordId, fields) {
   if (!/^[0-9a-f-]{32,36}$/i.test(String(recordId || ""))) return { error: "Necesito el identificador exacto del registro. Buscalo antes de modificarlo." };
   const properties = workspaceData.buildProperties(table, fields || {});
   if (!Object.keys(properties).length) return { error: "No hay campos válidos para actualizar." };
-  if (table === "vehicles" && fields?.["Código PL definitivo"] && !fields?.["Estado del proceso"]) {
+  if (table === "vehicles") {
     const current = await workspaceData.notion("pages/" + recordId);
-    const status = current.properties?.["Estado comercial"]?.status?.name;
-    if (!["Captación aprobada","Aprobado para publicar","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","Vendido"].includes(status)) {
-      return { error: "Primero debe estar aprobada la captación para asignar un código comercial." };
-    }
+    const currentStatus = current.properties?.["Estado comercial"]?.status?.name || "";
+    const nextStatus = fields?.["Estado del proceso"] || currentStatus;
+    const authorization = fields?.["Autorización de publicación"] !== undefined
+      ? Boolean(fields["Autorización de publicación"])
+      : Boolean(current.properties?.["Autorización de publicación"]?.checkbox);
+    const currentCode = current.properties?.["Código comercial"]?.rich_text?.map(item => item.plain_text || "").join("") || "";
+    const commercialCode = fields?.["Código PL definitivo"] || currentCode;
+    const codeStatuses = ["Captación aprobada","Aprobado para publicar","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","Vendido"];
+    if (fields?.["Código PL definitivo"] && !codeStatuses.includes(nextStatus)) return { error: "Primero aprobá la captación; recién entonces se asigna el código comercial." };
+    if (["Aprobado para publicar","Publicado"].includes(nextStatus) && !authorization) return { error: "Falta registrar la autorización expresa de publicación (DOC-02). No se cambió el estado." };
+    if (["Aprobado para publicar","Publicado"].includes(nextStatus) && !commercialCode) return { error: "Falta el código comercial del expediente." };
+    if (nextStatus === "Aprobado para publicar" && !["Captación aprobada","Aprobado para publicar"].includes(currentStatus)) return { error: "Primero debe estar en Captación aprobada." };
+    if (nextStatus === "Publicado" && !["Aprobado para publicar","Publicado"].includes(currentStatus)) return { error: "Solo podés marcarlo como publicado si ya está Aprobado para publicar. Jarvis no publica el anuncio en la web." };
   }
   const page = await workspaceData.notion("pages/" + recordId, { method: "PATCH", body: JSON.stringify({ properties }) });
   return { actualizado: true, modulo: table, id: page.id, url: page.url };
@@ -329,7 +338,7 @@ async function respond(transcript, history, req) {
       },
       {
         name: "actualizar_registro",
-        description: "Actualiza campos de un registro existente en Notion. Primero buscá el registro y verificá que sea el correcto. No borres registros, no publiques vehículos ni envíes mensajes.",
+        description: "Actualiza campos de un registro existente en Notion. Primero buscá el registro y verificá que sea el correcto. No borres registros ni publiques anuncios; el cambio a Publicado solo registra un anuncio que el usuario confirma que ya está visible. La autorización debe existir en DOC-02.",
         parameters: { type: "OBJECT", properties: { table: { type: "STRING", enum: WORKSPACE_TABLES }, recordId: { type: "STRING" }, fields: { type: "OBJECT" } }, required: ["table","recordId","fields"] }
       }
     ]
@@ -342,7 +351,7 @@ async function respond(transcript, history, req) {
     "Para preguntas de datos operativos, consultá las herramientas antes de responder. Nunca inventes resultados.",
     "Cuando el usuario pida explícitamente crear o modificar un dato, ejecutá la acción en Notion. Para modificar, buscá primero el registro exacto y usá su ID real. Después confirmá qué cambió.",
     "Si la identidad del registro es ambigua, preguntá cuál es antes de modificarlo. Si falta un valor obligatorio, preguntá solo por ese dato.",
-    "No elimines registros ni publiques vehículos. Para enviar un mensaje externo, primero redactá el texto y preguntá si lo enviás; solo ejecutá enviar_respuesta si el usuario confirma claramente en el turno siguiente. No apruebes captaciones ni cambies a Aprobado para publicar sin autorización expresa inequívoca.",
+    "No elimines registros ni publiques anuncios en la web. Solo podés marcar el estado como Publicado si el usuario confirma que el anuncio ya está visible. No marques autorización de publicación salvo que el usuario confirme que DOC-02 está firmado o el archivo se haya cargado. Para enviar un mensaje externo, primero redactá el texto y preguntá si lo enviás; solo ejecutá enviar_respuesta si el usuario confirma claramente en el turno siguiente. No apruebes captaciones ni cambies a Aprobado para publicar sin autorización expresa inequívoca.",
     "Google Sheets se consulta desde el catálogo publicado. Solo ejecutá actualizar_catalogo si el puente de escritura responde correctamente; nunca afirmes un cambio si no hay confirmación del puente.",
     "No digas que una acción se completó si la herramienta devolvió un error o no se ejecutó."
   ].join("\n");
