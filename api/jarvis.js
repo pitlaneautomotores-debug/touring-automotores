@@ -178,7 +178,7 @@ async function transcribe(audioBase64, mimeType, req) {
       { text: "Transcribí exactamente el audio en español. Devolvé únicamente las palabras pronunciadas, sin resumir, traducir ni agregar comentarios. Conservá nombres propios y términos de PITLANE. Si no hay voz inteligible, devolvé una cadena vacía." },
       { inlineData: { mimeType: safeMime, data: audioBase64 } }
     ]
-  }]);
+  }], {}, req);
   return candidateText(result).replace(/^["“]|["”]$/g, "").trim();
 }
 
