@@ -358,7 +358,8 @@ module.exports = async function (req, res) {
     return json(res, 200, { configured: missing.length === 0, missing });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
-  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });\n  if (!process.env.NOTION_API_KEY) return json(res, 503, { error: "Falta configurar NOTION_API_KEY con permisos de lectura y escritura para el Workspace." });
+  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });
+  if (!process.env.NOTION_API_KEY) return json(res, 503, { error: "Falta configurar NOTION_API_KEY con permisos de lectura y escritura para el Workspace." });
   try {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""));
