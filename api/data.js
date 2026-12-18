@@ -315,6 +315,7 @@ async function syncVehicleOwner(vehicleId, fields, currentPage) {
   }
   const clientProperties = buildProperties("clients", ownerFields);
   if (ownerId) {
+    if (!String(fields["Propietario / contacto"] || "").trim()) delete clientProperties.Cliente;
     const existingClient = await notion("pages/" + ownerId);
     const existingVehicleIds = (existingClient.properties?.Vehículos?.relation || []).map(item => item.id);
     clientProperties.Vehículos = { relation: [...new Set([...existingVehicleIds, vehicleId])].map(id => ({ id })) };
