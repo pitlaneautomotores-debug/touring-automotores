@@ -1,96 +1,310 @@
 const { validSession, json } = require("./_lib/auth");
-const BASE = process.env.AIRTABLE_BASE_ID || "appROdNHdlsQ1b7Sh";
-const TABLES = {
-  vehicles:{id:"tblKZwc34RJUuwaDu",fields:["Cliente","Expediente","Estado del proceso","Código PL definitivo","Fecha de apertura","Responsable Pitlane","Origen del contacto","Motivo de venta","Propietario / contacto","DNI / CUIT","Teléfono","Email","¿Es titular registral?","Marca","Modelo","Versión","Año","Fecha de patentamiento","Patente","Número de chasis","Número de motor","Kilometraje","Combustible","Transmisión","Tracción","Color","Equipamiento","Precio pretendido por propietario","Precio estimado de mercado","Modalidad de honorarios","Honorarios Pitlane (%)","Neto pretendido","Precio de publicación propuesto","Fecha de publicación","Canales de publicación","Enlaces a publicaciones","Condiciones / margen autorizado","Resumen de evaluación","Pendientes principales","Notas internas"]},
-  inspections:{id:"tblpER7INrFAzRmW6",fields:["Registro de inspección","Fecha","Área","Elemento revisado","Estado","Origen del dato","Detalle / observación","Foto / evidencia","Responsable","Vehículo"]},
-  documents:{id:"tblGIQi8LbCoQwQFv",fields:["Documento / consulta","Tipo","Estado","Fecha de solicitud","Fecha de recepción","Vencimiento","Archivo","Observaciones","Vehículo"]},
-  followup:{id:"tblROCxYnV8SkArrN",fields:["Actividad","Fecha y hora","Tipo","Canal","Resultado / detalle","Próxima acción","Fecha límite","Estado de tarea","Responsable","Vehículo"]},
-  leads:{id:"tblJtOaQ7AxvHHw72",fields:["Interesado","Teléfono","Email","Fecha de ingreso","Origen","Estado comercial","Oferta","Forma de pago","Observaciones","Próximo seguimiento","Vehículo"]},
-  market:{id:"tblvqJRj7UZJF5KGv",fields:["Referencia","Fuente","URL","Precio publicado","Año","Kilometraje","Fecha de consulta","Comparabilidad / diferencias","Observaciones","Vehículo"]},
-  proposals:{id:"tbl4AjFf3hsyBPUoY",fields:["Propuesta","Fecha","Vehículo","Precio de publicación propuesto","Neto pretendido por propietario","Modalidad de honorarios","Honorarios Pitlane (%)","Vigencia","Condiciones","Estado","Observaciones"]},
-  clients:{id:"tblBVqIzMeaMqJRA6",fields:["Cliente","DNI / CUIT","Teléfono","Email","Domicilio","Localidad","Condición frente al vehículo","Observaciones del cliente","Fecha de alta","Expedientes"]},
-  operations:{id:"tbla5xJdTZHUgTmxG",fields:["Operación","Vehículo","Comprador","Teléfono comprador","Fecha de operación","Precio final de venta","Importe al propietario","Honorarios Pitlane","Gastos asociados","Modalidad de pago","Estado del pago","Documentación de cierre","Observaciones"]},
-  history:{id:"tblgDV0VcwEmbYgtM",fields:["Evento","Vehículo","Fecha y hora","Etapa","Detalle","Responsable"]}
+
+const NOTION_VERSION = "2025-09-03";
+const SOURCES = {
+  vehicles: "439c772f-057f-8108-a8b1-000bf262bcc3",
+  clients: "439c772f-057f-81a0-aa74-000b7fab774e",
+  inspections: "43ac772f-057f-8174-a622-000b3c8cb011",
+  documents: "439c772f-057f-81f6-b075-000b0e130ec7",
+  followup: "439c772f-057f-8110-8362-000b8039b253",
+  leads: "43ac772f-057f-8141-8d6a-000b300d3254",
+  market: "43ac772f-057f-8186-8e09-000b5df792c7",
+  operations: "43ac772f-057f-81ff-ac16-000b38700d33",
+  history: "43ac772f-057f-8175-a452-000b84872cbd",
+  ideas: "439c772f-057f-8179-a98b-000bf7646fae",
+  tasks: "439c772f-057f-817b-bc90-000bbbc7866d"
 };
-async function airtable(path, options={}) {
-  const token=String(process.env.AIRTABLE_PAT||"").trim().replace(/^["']|["']$/g,"").replace(/^Bearer\s+/i,"").trim();
-  if(!token) throw new Error("Falta AIRTABLE_PAT en Vercel.");
-  const response=await fetch("https://api.airtable.com/v0/"+BASE+"/"+path,{...options,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})}});
-  const data=await response.json();
-  if(!response.ok){const e=new Error(data.error?.message||"Error de Airtable");e.status=response.status;throw e;}
+
+const MAP = {
+  vehicles: {
+    "Expediente": ["Vehículo", "title"],
+    "Estado del proceso": ["Estado comercial", "status"],
+    "Código PL definitivo": ["Código comercial", "text"],
+    "Fecha de apertura": ["Fecha de captación", "date"],
+    "Responsable Pitlane": ["Responsable Pitlane", "text"],
+    "Origen del contacto": ["Origen del contacto", "text"],
+    "Motivo de venta": ["Motivo de venta", "text"],
+    "Cliente": ["Propietario", "relation"],
+    "DNI / CUIT": [null, "text"],
+    "Teléfono": [null, "phone_number"],
+    "Email": [null, "email"],
+    "¿Es titular registral?": ["¿Es titular registral?", "select"],
+    "Marca": ["Marca", "text"],
+    "Modelo": ["Modelo", "text"],
+    "Versión": ["Versión", "text"],
+    "Año": ["Año", "number"],
+    "Fecha de patentamiento": ["Fecha de patentamiento", "date"],
+    "Patente": ["Dominio", "text"],
+    "Número de chasis": ["Número de chasis", "text"],
+    "Número de motor": ["Número de motor", "text"],
+    "Kilometraje": ["Kilometraje", "number"],
+    "Combustible": ["Combustible", "select"],
+    "Transmisión": ["Transmisión", "select"],
+    "Tracción": ["Tracción", "text"],
+    "Color": ["Color", "text"],
+    "Equipamiento": ["Equipamiento", "text"],
+    "Precio pretendido por propietario": ["Neto pretendido", "number"],
+    "Precio estimado de mercado": ["Precio estimado de mercado", "number"],
+    "Modalidad de honorarios": ["Modalidad de honorarios", "select"],
+    "Honorarios Pitlane (%)": ["Honorarios Pitlane (%)", "number"],
+    "Neto pretendido": ["Neto pretendido", "number"],
+    "Precio de publicación propuesto": ["Precio de publicación propuesto", "number"],
+    "Condiciones / margen autorizado": ["Condiciones / margen autorizado", "text"],
+    "Resumen de evaluación": ["Resumen de evaluación", "text"],
+    "Pendientes principales": ["Pendientes principales", "text"],
+    "Notas internas": ["Notas internas", "text"],
+    "Autorización de publicación": ["Autorización de publicación", "checkbox"]
+  },
+  clients: {
+    "Cliente": ["Cliente", "title"], "DNI / CUIT": ["DNI / CUIT", "text"],
+    "Teléfono": ["Teléfono", "phone_number"], "Email": ["Email", "email"],
+    "Domicilio": ["Domicilio", "text"], "Localidad": ["Localidad", "text"],
+    "Condición frente al vehículo": ["Condición frente al vehículo", "select"],
+    "Observaciones del cliente": ["Observaciones", "text"], "Canal de origen": ["Canal de origen", "select"],
+    "Tipo de cliente": ["Tipo de cliente", "select"], "Estado": ["Estado", "status"],
+    "Expedientes": ["Vehículos", "relation"]
+  },
+  inspections: {
+    "Registro de inspección": ["Registro de inspección", "title"], "Fecha": ["Fecha", "date"],
+    "Área": ["Área", "select"], "Elemento revisado": ["Elemento revisado", "text"],
+    "Estado": ["Estado", "select"], "Origen del dato": ["Origen del dato", "select"],
+    "Detalle / observación": ["Detalle / observación", "text"], "Responsable": ["Responsable", "text"],
+    "Vehículo": ["Vehículo", "relation"]
+  },
+  documents: {
+    "Documento / consulta": ["Documento", "title"], "Tipo": ["Tipo de documento", "select"],
+    "Estado": ["Estado", "status"], "Fecha de solicitud": ["Fecha de solicitud", "date"],
+    "Fecha de recepción": ["Fecha de recepción", "date"], "Vencimiento": ["Vencimiento", "date"],
+    "Observaciones": ["Observaciones", "text"], "Vehículo": ["Vehículo", "relation"],
+    "Cliente": ["Cliente", "relation"]
+  },
+  followup: {
+    "Actividad": ["Conversación", "title"], "Fecha y hora": ["Último mensaje", "date"],
+    "Tipo": ["Tipo", "select"], "Canal": ["Canal", "select"],
+    "Resultado / detalle": ["Resumen", "text"], "Próxima acción": ["Acción siguiente", "text"],
+    "Acción siguiente": ["Acción siguiente", "text"], "Fecha límite": ["Fecha límite", "date"],
+    "Estado de tarea": ["Estado", "status"], "Responsable": ["Responsable", "text"],
+    "Vehículo": ["Vehículo", "relation"], "Cliente": ["Cliente", "relation"],
+    "ID externo": ["ID externo", "text"], "Respuesta pendiente": ["Respuesta pendiente", "text"]
+  },
+  leads: {
+    "Interesado": ["Interesado", "title"], "Teléfono": ["Teléfono", "phone_number"],
+    "Email": ["Email", "email"], "Fecha de ingreso": ["Fecha de ingreso", "date"],
+    "Origen": ["Origen", "select"], "Estado comercial": ["Estado comercial", "select"],
+    "Oferta": ["Oferta", "number"], "Forma de pago": ["Forma de pago", "text"],
+    "Observaciones": ["Observaciones", "text"], "Próximo seguimiento": ["Próximo seguimiento", "date"],
+    "Vehículo": ["Vehículo", "relation"]
+  },
+  market: {
+    "Referencia": ["Referencia", "title"], "Fuente": ["Fuente", "select"], "URL": ["URL", "url"],
+    "Precio publicado": ["Precio publicado", "number"], "Año": ["Año", "number"],
+    "Kilometraje": ["Kilometraje", "number"], "Fecha de consulta": ["Fecha de consulta", "date"],
+    "Comparabilidad / diferencias": ["Comparabilidad / diferencias", "text"],
+    "Observaciones": ["Observaciones", "text"], "Vehículo": ["Vehículo", "relation"]
+  },
+  operations: {
+    "Operación": ["Operación", "title"], "Vehículo": ["Vehículo", "relation"],
+    "Comprador": ["Comprador", "text"], "Teléfono comprador": ["Teléfono comprador", "phone_number"],
+    "Fecha de operación": ["Fecha de operación", "date"], "Precio final de venta": ["Precio final de venta", "number"],
+    "Importe al propietario": ["Importe al propietario", "number"], "Honorarios Pitlane": ["Honorarios Pitlane", "number"],
+    "Gastos asociados": ["Gastos asociados", "number"], "Modalidad de pago": ["Modalidad de pago", "text"],
+    "Estado del pago": ["Estado del pago", "select"], "Observaciones": ["Observaciones", "text"]
+  },
+  history: {
+    "Evento": ["Evento", "title"], "Vehículo": ["Vehículo", "relation"],
+    "Fecha y hora": ["Fecha y hora", "date"], "Etapa": ["Etapa", "select"],
+    "Detalle": ["Detalle", "text"], "Responsable": ["Responsable", "text"]
+  },
+  ideas: {
+    "Idea / pieza": ["Idea / pieza", "title"], "Estado": ["Estado", "status"],
+    "Formato": ["Formato", "select"], "Hook / enfoque": ["Hook / enfoque", "text"],
+    "Pilar": ["Pilar", "select"], "Próxima acción": ["Próxima acción", "text"]
+  },
+  tasks: {
+    "Actividad": ["Actividad", "title"], "Activa": ["Activa", "checkbox"],
+    "Estado": ["Estado", "status"], "Prioridad": ["Prioridad", "select"],
+    "Área": ["Área", "select"], "Fecha objetivo": ["Fecha objetivo", "date"],
+    "Duración (min)": ["Duración (min)", "number"], "Resultado esperado": ["Resultado esperado", "text"]
+  }
+};
+
+function notionToken() { return String(process.env.NOTION_API_KEY || "").trim(); }
+async function notion(path, options = {}) {
+  const token = notionToken();
+  if (!token) {
+    const error = new Error("Falta NOTION_API_KEY en Vercel Preview. El Workspace todavía no tiene una integración interna con permisos de lectura y escritura.");
+    error.status = 503;
+    throw error;
+  }
+  const response = await fetch("https://api.notion.com/v1/" + path, {
+    ...options,
+    headers: {
+      Authorization: "Bearer " + token,
+      "Notion-Version": NOTION_VERSION,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    },
+    signal: options.signal || AbortSignal.timeout(15000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || "Error de Notion.");
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
-function cleanFields(table, input) {
-  const allowed=new Set(TABLES[table].fields), out={};
-  for(const [key,value] of Object.entries(input||{})){
-    if(!allowed.has(key)||value===undefined||value===null||value==="") continue;
-    out[key]=value;
-  }
-  return out;
+function textValue(value) {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(x => x.plain_text || x.text?.content || "").join("");
+  return "";
 }
-module.exports=async function(req,res){
-  if(!validSession(req)) return json(res,401,{error:"Sesión vencida. Volvé a ingresar."});
-  if(!["GET","POST","PATCH","DELETE"].includes(req.method)) return json(res,405,{error:"Método no permitido"});
+function readValue(property, type) {
+  if (!property) return type === "relation" ? [] : "";
+  switch (type) {
+    case "title": return textValue(property.title);
+    case "text": return textValue(property.rich_text);
+    case "number": return property.number ?? "";
+    case "select": return property.select?.name || "";
+    case "status": return property.status?.name || "";
+    case "date": return property.date?.start || "";
+    case "checkbox": return Boolean(property.checkbox);
+    case "relation": return (property.relation || []).map(x => x.id);
+    case "url": return property.url || "";
+    case "email": return property.email || "";
+    case "phone_number": return property.phone_number || "";
+    default: return "";
+  }
+}
+function writeValue(type, value) {
+  if (type === "title" || type === "text") {
+    const key = type === "title" ? "title" : "rich_text";
+    const content = String(value ?? "").slice(0, 2000);
+    return { [key]: content ? [{ type: "text", text: { content } }] : [] };
+  }
+  if (type === "number") return { number: value === "" || value === null ? null : Number(value) };
+  if (type === "select" || type === "status") return { [type]: value ? { name: String(value) } : null };
+  if (type === "date") return { date: value ? { start: String(value) } : null };
+  if (type === "checkbox") return { checkbox: Boolean(value) };
+  if (type === "relation") {
+    const ids = (Array.isArray(value) ? value : value ? [value] : []).map(String).filter(x => /^[0-9a-f-]{32,36}$/i.test(x));
+    return { relation: ids.map(id => ({ id })) };
+  }
+  if (type === "url" || type === "email" || type === "phone_number") return { [type]: value ? String(value) : null };
+  return null;
+}
+function buildProperties(table, fields) {
+  const properties = {};
+  const map = MAP[table];
+  for (const [legacyName, value] of Object.entries(fields || {})) {
+    const spec = map[legacyName];
+    if (!spec || !spec[0] || value === undefined) continue;
+    const [name, type] = spec;
+    if (value === null || value === "") {
+      if (type === "number") properties[name] = { number: null };
+      else if (type === "date") properties[name] = { date: null };
+      else if (type === "relation") properties[name] = { relation: [] };
+      else if (type === "select" || type === "status") properties[name] = { [type]: null };
+      else if (type === "url" || type === "email" || type === "phone_number") properties[name] = { [type]: null };
+      else if (type === "text" || type === "title") properties[name] = writeValue(type, "");
+      continue;
+    }
+    const property = writeValue(type, value);
+    if (property) properties[name] = property;
+  }
+  return properties;
+}
+function toRecord(page, table, relationNames = {}) {
+  const map = MAP[table], properties = page.properties || {}, fields = {};
+  for (const [legacyName, [notionName, type]] of Object.entries(map)) {
+    if (!notionName) continue;
+    const value = readValue(properties[notionName], type);
+    fields[legacyName] = value;
+  }
+  if (table === "vehicles") {
+    const ownerIds = fields.Cliente || [];
+    fields["Propietario / contacto"] = ownerIds.map(id => relationNames[id]).filter(Boolean).join(", ");
+    fields["Código PIT"] = readValue(properties["Código PIT"], "number");
+    fields["Autorización de publicación"] = readValue(properties["Autorización de publicación"], "checkbox");
+    fields["Fotos"] = readValue(properties["Fotos"], "relation");
+  }
+  if (table === "clients") {
+    fields["Fecha de alta"] = page.created_time || "";
+    fields["Expedientes"] = fields.Expedientes || [];
+  }
+  if (table === "documents") fields.Archivo = readValue(properties.Archivo, "relation");
+  return { id: page.id, createdTime: page.created_time, url: page.url, fields };
+}
+async function querySource(table) {
+  const source = SOURCES[table];
+  if (!source) throw new Error("Módulo no válido.");
+  let results = [], cursor;
+  do {
+    const page = await notion("data_sources/" + source + "/query", {
+      method: "POST",
+      body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) })
+    });
+    results = results.concat(page.results || []);
+    cursor = page.has_more ? page.next_cursor : null;
+  } while (cursor && results.length < 500);
+  return results;
+}
+async function relationTitleIndex() {
+  const pages = await querySource("clients");
+  const index = {};
+  for (const page of pages) index[page.id] = textValue(page.properties?.Cliente?.title);
+  return index;
+}
+module.exports = async function(req, res) {
+  if (!validSession(req)) return json(res, 401, { error: "Sesión vencida. Volvé a ingresar." });
+  if (!["GET", "POST", "PATCH", "DELETE"].includes(req.method)) return json(res, 405, { error: "Método no permitido." });
   try {
-    const table=String(req.query?.table||"");
-    if(!TABLES[table]) return json(res,400,{error:"Módulo no válido."});
-    const config=TABLES[table];
-    if(req.method==="GET"){
-      let all=[],offset;
-      do{
-        const suffix=offset?"?pageSize=100&offset="+encodeURIComponent(offset):"?pageSize=100";
-        const page=await airtable(config.id+suffix);
-        all=all.concat(page.records||[]);offset=page.offset;
-      }while(offset&&all.length<1000);
-      return json(res,200,{records:all});
+    const table = String(req.query?.table || "");
+    if (!SOURCES[table]) return json(res, 400, { error: "Módulo no válido." });
+    if (req.method === "DELETE") return json(res, 405, { error: "El archivo no permite borrado irreversible. Cambiá el estado o archivá el registro desde Notion." });
+    if (req.method === "GET") {
+      const pages = await querySource(table);
+      const names = table === "vehicles" ? await relationTitleIndex() : {};
+      return json(res, 200, { records: pages.map(page => toRecord(page, table, names)), source: "Notion", total: pages.length });
     }
-    const body=typeof req.body==="object"&&req.body?req.body:{};
-    if(req.method==="DELETE"){
-      if(table!=="vehicles") return json(res,400,{error:"Solo se pueden eliminar carpetas desde este módulo."});
-      const recordId=String(req.query?.recordId||body.recordId||"");
-      if(!/^rec[A-Za-z0-9]{14}$/.test(recordId)) return json(res,400,{error:"Identificador de carpeta inválido."});
-      const vehicle=await airtable(config.id+"/"+recordId);
-      const linkedTables=[["inspections","Vehículo"],["documents","Vehículo"],["followup","Vehículo"],["leads","Vehículo"],["market","Vehículo"],["proposals","Vehículo"],["operations","Vehículo"],["history","Vehículo"]];
-      const linked=[];
-      for(const [key,field] of linkedTables){const child=TABLES[key];let offset;do{const suffix=offset?"?pageSize=100&offset="+encodeURIComponent(offset):"?pageSize=100";const page=await airtable(child.id+suffix);for(const rec of page.records||[]){const vals=rec.fields?.[field]||[];if(Array.isArray(vals)?vals.includes(recordId):vals===recordId)linked.push([child.id,rec.id])}offset=page.offset}while(offset)}
-      for(const [tableId,id] of linked) await airtable(tableId+"/"+id,{method:"DELETE"});
-      await airtable(config.id+"/"+recordId,{method:"DELETE"});
-      const clientId=(vehicle.fields?.Cliente||[])[0];
-      if(clientId){const remaining=await airtable(config.id+"?pageSize=100");const stillUsed=(remaining.records||[]).some(r=>(r.fields?.Cliente||[]).includes(clientId));if(!stillUsed)await airtable(TABLES.clients.id+"/"+clientId,{method:"DELETE"})}
-      return json(res,200,{deleted:true,relatedRecords:linked.length});
-    }
-
-    const fields=cleanFields(table,body.fields);
-    if(!Object.keys(fields).length) return json(res,400,{error:"Completá al menos un campo."});
-    if(table==="vehicles"){
-      const status=fields["Estado del proceso"]||"Contacto inicial";
-      if(fields["Código PL definitivo"]&&!["Captación aprobada","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado"].includes(status))
-        return json(res,400,{error:"El código PL definitivo solo se asigna después de aprobar la captación."});
-      if(req.method==="POST"&&!fields["Expediente"]) return json(res,400,{error:"El expediente es obligatorio."});
-      if(req.method==="POST"&&(!fields["Marca"]||!fields["Modelo"])) return json(res,400,{error:"Marca y modelo son obligatorios."});
-      if(req.method==="POST"&&fields["Expediente"]){
-        const existing=await airtable(config.id+"?pageSize=100");
-        if((existing.records||[]).some(r=>String(r.fields?.Expediente||"").toLowerCase()===String(fields["Expediente"]).toLowerCase()))
-          return json(res,409,{error:"Ese número de expediente ya existe."});
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const fields = body.fields && typeof body.fields === "object" ? body.fields : {};
+    const properties = buildProperties(table, fields);
+    if (!Object.keys(properties).length) return json(res, 400, { error: "Completá al menos un campo válido." });
+    if (table === "vehicles") {
+      const status = fields["Estado del proceso"] || "En evaluación";
+      const allowed = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
+      if (fields["Código PL definitivo"] && !allowed.includes(status)) return json(res, 400, { error: "El código comercial solo se asigna después de aprobar la captación." });
+      if (req.method === "POST") {
+        if (!fields.Expediente || !fields.Marca || !fields.Modelo) return json(res, 400, { error: "Expediente, marca y modelo son obligatorios." });
+        if (!fields["Estado del proceso"]) properties["Estado comercial"] = { status: { name: "En evaluación" } };
       }
     }
-    if(req.method==="POST"){
-      if(table==="vehicles"&&!fields["Estado del proceso"]) fields["Estado del proceso"]="Contacto inicial";
-      const result=await airtable(config.id,{method:"POST",body:JSON.stringify({records:[{fields}]})});
-      return json(res,201,{record:result.records?.[0]||null});
+    let result;
+    if (req.method === "POST") {
+      result = await notion("pages", {
+        method: "POST",
+        body: JSON.stringify({ parent: { type: "data_source_id", data_source_id: SOURCES[table] }, properties })
+      });
+    } else {
+      const recordId = String(body.recordId || "");
+      if (!/^[0-9a-f-]{32,36}$/i.test(recordId)) return json(res, 400, { error: "Identificador de registro inválido." });
+      if (table === "vehicles" && fields["Código PL definitivo"] && !fields["Estado del proceso"]) {
+        const current = await notion("pages/" + recordId);
+        const status = current.properties?.["Estado comercial"]?.status?.name;
+        const allowed = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
+        if (!allowed.includes(status)) return json(res, 400, { error: "Primero aprobá la captación; recién entonces se asigna el código comercial." });
+      }
+      result = await notion("pages/" + recordId, { method: "PATCH", body: JSON.stringify({ properties }) });
     }
-    const recordId=String(body.recordId||"");
-    if(!/^rec[A-Za-z0-9]{14}$/.test(recordId)) return json(res,400,{error:"Identificador de registro inválido."});
-    if(table==="vehicles"&&fields["Código PL definitivo"]&&!fields["Estado del proceso"]){
-      const current=await airtable(config.id+"/"+recordId);
-      const currentStatus=current.fields?.["Estado del proceso"];
-      if(!["Captación aprobada","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado"].includes(currentStatus))
-        return json(res,400,{error:"Primero aprobá la captación; recién entonces se asigna el código PL."});
-    }
-    const result=await airtable(config.id+"/"+recordId,{method:"PATCH",body:JSON.stringify({fields})});
-    return json(res,200,{record:result});
-  }catch(error){
-    console.error("[PITLANE_API_DATA_ERROR]", error && (error.stack || error.message || String(error)));
-    return json(res,error.status===401||error.status===403?503:500,{error:"Airtable: "+(error.message||"Error interno del servidor")});
+    const names = table === "vehicles" ? await relationTitleIndex() : {};
+    return json(res, req.method === "POST" ? 201 : 200, { record: toRecord(result, table, names), source: "Notion" });
+  } catch (error) {
+    console.error("[PITLANE_NOTION_DATA_ERROR]", error?.stack || error);
+    const status = error.status || 500;
+    const message = status === 401 || status === 403
+      ? "Notion rechazó la integración. Revisá que NOTION_API_KEY tenga permisos de lectura y escritura y que las bases PITLANE estén compartidas."
+      : error.message || "Error interno.";
+    return json(res, status === 401 || status === 403 ? 503 : status, { error: message });
   }
 };
