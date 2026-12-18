@@ -263,6 +263,16 @@ async function querySource(table) {
   } while (cursor && results.length < 500);
   return results;
 }
+async function nextCommercialCode() {
+  const pages = await querySource("vehicles");
+  let highest = 0;
+  for (const page of pages) {
+    const code = textValue(page.properties?.["Código comercial"]?.rich_text).trim();
+    const match = code.match(/^PL-(\d+)$/i);
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return "PL-" + String(highest + 1).padStart(4, "0");
+}
 async function relationTitleIndex() {
   const pages = await querySource("clients");
   const index = {};
@@ -369,7 +379,7 @@ module.exports = async function(req, res) {
       const authorization = fields["Autorización de publicación"] !== undefined
         ? Boolean(fields["Autorización de publicación"])
         : Boolean(currentPage?.properties?.["Autorización de publicación"]?.checkbox);
-      const commercialCode = fields["Código PL definitivo"] || readValue(currentPage?.properties?.["Código comercial"], "text");
+      let commercialCode = fields["Código PL definitivo"] || readValue(currentPage?.properties?.["Código comercial"], "text");\n      if (!commercialCode && ["Captación aprobada","Aprobado para publicar","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","Vendido"].includes(status)) { commercialCode = await nextCommercialCode(); properties["Código comercial"] = writeValue("text", commercialCode); }
       const codeStatuses = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
       if (fields["Código PL definitivo"] && !codeStatuses.includes(status)) return json(res, 400, { error: "El código comercial solo se asigna después de aprobar la captación." });
       if (["Aprobado para publicar","Publicado"].includes(status) && !authorization) return json(res, 400, { error: "No se puede avanzar sin autorización expresa de publicación registrada (DOC-02)." });
@@ -418,5 +428,5 @@ module.exports = async function(req, res) {
 };
 
 module.exports.dataTools = {
-  SOURCES, MAP, notion, querySource, buildProperties, toRecord, relationTitleIndex
+  SOURCES, MAP, notion, querySource, buildProperties, toRecord, relationTitleIndex, nextCommercialCode
 };
