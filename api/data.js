@@ -53,7 +53,7 @@ const MAP = {
     "Resumen de evaluación": ["Resumen de evaluación", "text"],
     "Pendientes principales": ["Pendientes principales", "text"],
     "Notas internas": ["Notas internas", "text"],
-    "Autorización de publicación": ["Autorización de publicación", "checkbox"]
+    "Autorización de publicación": ["Autorización de publicación", "checkbox"],\n    "Fotos": ["Fotos", "files"]
   },
   clients: {
     "Cliente": ["Cliente", "title"], "DNI / CUIT": ["DNI / CUIT", "text"],
@@ -172,7 +172,7 @@ function readValue(property, type) {
     case "relation": return (property.relation || []).map(x => x.id);
     case "url": return property.url || "";
     case "email": return property.email || "";
-    case "phone_number": return property.phone_number || "";
+    case "phone_number": return property.phone_number || "";\n    case "files": return (property.files || []).map(file => ({ id: file.id, filename: file.name || "", url: file.file?.url || file.external?.url || "" }));
     default: return "";
   }
 }
@@ -185,7 +185,7 @@ function writeValue(type, value) {
   if (type === "number") return { number: value === "" || value === null ? null : Number(value) };
   if (type === "select" || type === "status") return { [type]: value ? { name: String(value) } : null };
   if (type === "date") return { date: value ? { start: String(value) } : null };
-  if (type === "checkbox") return { checkbox: Boolean(value) };
+  if (type === "checkbox") return { checkbox: Boolean(value) };\n  if (type === "files") return { files: (Array.isArray(value) ? value : []).filter(file => file?.url).map(file => ({ type: "external", name: String(file.filename || "archivo"), external: { url: String(file.url) } })) };
   if (type === "relation") {
     const ids = (Array.isArray(value) ? value : value ? [value] : []).map(String).filter(x => /^[0-9a-f-]{32,36}$/i.test(x));
     return { relation: ids.map(id => ({ id })) };
@@ -226,13 +226,13 @@ function toRecord(page, table, relationNames = {}) {
     fields["Propietario / contacto"] = ownerIds.map(id => relationNames[id]).filter(Boolean).join(", ");
     fields["Código PIT"] = readValue(properties["Código PIT"], "number");
     fields["Autorización de publicación"] = readValue(properties["Autorización de publicación"], "checkbox");
-    fields["Fotos"] = readValue(properties["Fotos"], "relation");
+    fields["Fotos"] = readValue(properties["Fotos"], "files");
   }
   if (table === "clients") {
     fields["Fecha de alta"] = page.created_time || "";
     fields["Expedientes"] = fields.Expedientes || [];
   }
-  if (table === "documents") fields.Archivo = readValue(properties.Archivo, "relation");
+  if (table === "documents") fields.Archivo = readValue(properties.Archivo, "files");
   return { id: page.id, createdTime: page.created_time, url: page.url, fields };
 }
 async function querySource(table) {
