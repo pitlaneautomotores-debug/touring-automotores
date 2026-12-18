@@ -42,7 +42,7 @@ export default function Jarvis() {
   function unlockSpeech() {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance("");
+    const utterance = new SpeechSynthesisUtterance(" ");
     utterance.volume = 0;
     window.speechSynthesis.speak(utterance);
   }
