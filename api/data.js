@@ -69,14 +69,14 @@ const MAP = {
     "Área": ["Área", "select"], "Elemento revisado": ["Elemento revisado", "text"],
     "Estado": ["Estado", "select"], "Origen del dato": ["Origen del dato", "select"],
     "Detalle / observación": ["Detalle / observación", "text"], "Responsable": ["Responsable", "text"],
-    "Vehículo": ["Vehículo", "relation"]
+    "Vehículo": ["Vehículo", "relation"], "Foto / evidencia": ["Foto / evidencia", "files"]
   },
   documents: {
     "Documento / consulta": ["Documento", "title"], "Tipo": ["Tipo de documento", "select"],
     "Estado": ["Estado", "status"], "Fecha de solicitud": ["Fecha de solicitud", "date"],
     "Fecha de recepción": ["Fecha de recepción", "date"], "Vencimiento": ["Vencimiento", "date"],
     "Observaciones": ["Observaciones", "text"], "Vehículo": ["Vehículo", "relation"],
-    "Cliente": ["Cliente", "relation"]
+    "Cliente": ["Cliente", "relation"], "Archivo": ["Archivo", "files"]
   },
   followup: {
     "Actividad": ["Conversación", "title"], "Fecha y hora": ["Último mensaje", "date"],
@@ -223,7 +223,11 @@ function toRecord(page, table, relationNames = {}) {
   }
   if (table === "vehicles") {
     const ownerIds = fields.Cliente || [];
-    fields["Propietario / contacto"] = ownerIds.map(id => relationNames[id]).filter(Boolean).join(", ");
+    const owner = ownerIds.length ? relationNames[ownerIds[0]] : null;
+    fields["Propietario / contacto"] = owner?.title || "";
+    fields["DNI / CUIT"] = owner?.dni || "";
+    fields["Teléfono"] = owner?.telefono || "";
+    fields.Email = owner?.email || "";
     fields["Código PIT"] = readValue(properties["Código PIT"], "number");
     fields["Autorización de publicación"] = readValue(properties["Autorización de publicación"], "checkbox");
     fields["Fotos"] = readValue(properties["Fotos"], "files");
@@ -252,7 +256,17 @@ async function querySource(table) {
 async function relationTitleIndex() {
   const pages = await querySource("clients");
   const index = {};
-  for (const page of pages) index[page.id] = textValue(page.properties?.Cliente?.title);
+  for (const page of pages) {
+    const p = page.properties || {};
+    index[page.id] = {
+      title: textValue(p.Cliente?.title),
+      dni: textValue(p["DNI / CUIT"]?.rich_text),
+      telefono: p["Teléfono"]?.phone_number || "",
+      email: p.Email?.email || "",
+      domicilio: textValue(p.Domicilio?.rich_text),
+      localidad: textValue(p.Localidad?.rich_text)
+    };
+  }
   return index;
 }
 module.exports = async function(req, res) {
