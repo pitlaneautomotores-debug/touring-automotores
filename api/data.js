@@ -170,7 +170,8 @@ function readValue(property, type) {
     case "title": return textValue(property.title);
     case "text": return textValue(property.rich_text);
     case "number": return property.number ?? "";
-    case "select": return property.select?.name || "";\n    case "multi_select": return (property.multi_select || []).map(item => item.name).join(", ");
+    case "select": return property.select?.name || "";
+    case "multi_select": return (property.multi_select || []).map(item => item.name).join(", ");
     case "status": return property.status?.name || "";
     case "date": return property.date?.start || "";
     case "checkbox": return Boolean(property.checkbox);
@@ -190,7 +191,8 @@ function writeValue(type, value) {
     return { [key]: content ? [{ type: "text", text: { content } }] : [] };
   }
   if (type === "number") return { number: value === "" || value === null ? null : Number(value) };
-  if (type === "select" || type === "status") return { [type]: value ? { name: String(value) } : null };\n  if (type === "multi_select") { const values = Array.isArray(value) ? value : String(value || "").split(/[,;]+/); return { multi_select: values.map(item => String(item).trim()).filter(Boolean).map(name => ({ name })) }; }
+  if (type === "select" || type === "status") return { [type]: value ? { name: String(value) } : null };
+  if (type === "multi_select") { const values = Array.isArray(value) ? value : String(value || "").split(/[,;]+/); return { multi_select: values.map(item => String(item).trim()).filter(Boolean).map(name => ({ name })) }; }
   if (type === "date") return { date: value ? { start: String(value) } : null };
   if (type === "checkbox") return { checkbox: Boolean(value) };
   if (type === "files") return { files: (Array.isArray(value) ? value : []).filter(file => file?.url).map(file => ({ type: "external", name: String(file.filename || "archivo"), external: { url: String(file.url) } })) };
@@ -213,7 +215,8 @@ function buildProperties(table, fields) {
       if (type === "number") properties[name] = { number: null };
       else if (type === "date") properties[name] = { date: null };
       else if (type === "relation") properties[name] = { relation: [] };
-      else if (type === "select" || type === "status") properties[name] = { [type]: null };\n      else if (type === "multi_select") properties[name] = { multi_select: [] };
+      else if (type === "select" || type === "status") properties[name] = { [type]: null };
+      else if (type === "multi_select") properties[name] = { multi_select: [] };
       else if (type === "url" || type === "email" || type === "phone_number") properties[name] = { [type]: null };
       else if (type === "text" || type === "title") properties[name] = writeValue(type, "");
       continue;
@@ -379,7 +382,8 @@ module.exports = async function(req, res) {
       const authorization = fields["Autorización de publicación"] !== undefined
         ? Boolean(fields["Autorización de publicación"])
         : Boolean(currentPage?.properties?.["Autorización de publicación"]?.checkbox);
-      let commercialCode = fields["Código PL definitivo"] || readValue(currentPage?.properties?.["Código comercial"], "text");\n      if (!commercialCode && ["Captación aprobada","Aprobado para publicar","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","Vendido"].includes(status)) { commercialCode = await nextCommercialCode(); properties["Código comercial"] = writeValue("text", commercialCode); }
+      let commercialCode = fields["Código PL definitivo"] || readValue(currentPage?.properties?.["Código comercial"], "text");
+      if (!commercialCode && ["Captación aprobada","Aprobado para publicar","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","Vendido"].includes(status)) { commercialCode = await nextCommercialCode(); properties["Código comercial"] = writeValue("text", commercialCode); }
       const codeStatuses = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
       if (fields["Código PL definitivo"] && !codeStatuses.includes(status)) return json(res, 400, { error: "El código comercial solo se asigna después de aprobar la captación." });
       if (["Aprobado para publicar","Publicado"].includes(status) && !authorization) return json(res, 400, { error: "No se puede avanzar sin autorización expresa de publicación registrada (DOC-02)." });
@@ -387,6 +391,7 @@ module.exports = async function(req, res) {
       if (status === "Aprobado para publicar" && !["Captación aprobada","Aprobado para publicar"].includes(currentStatus)) return json(res, 400, { error: "Primero debe estar en Captación aprobada." });
       if (status === "Publicado" && !["Aprobado para publicar","Publicado"].includes(currentStatus)) return json(res, 400, { error: "Solo se puede marcar como publicado después de Aprobado para publicar. Esto no publica el vehículo en la web." });
       if (req.method === "POST") {
+        if (!["En evaluación","No captado"].includes(status)) return json(res, 400, { error: "Todo expediente nuevo empieza en evaluación. La aprobación se registra después de inspeccionar." });
         if (!fields.Expediente || !fields.Marca || !fields.Modelo) return json(res, 400, { error: "Expediente, marca y modelo son obligatorios." });
         if (!fields["Estado del proceso"]) properties["Estado comercial"] = { status: { name: "En evaluación" } };
       }
