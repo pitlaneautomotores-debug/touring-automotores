@@ -235,7 +235,8 @@ function toRecord(page, table, relationNames = {}) {
     fields["DNI / CUIT"] = owner?.dni || "";
     fields["Teléfono"] = owner?.telefono || "";
     fields.Email = owner?.email || "";
-    if (fields["Honorarios Pitlane (%)"] !== "" && fields["Honorarios Pitlane (%)"] != null) fields["Honorarios Pitlane (%)"] = Number(fields["Honorarios Pitlane (%)"]) * 100;\n    fields["Código PIT"] = readValue(properties["Código PIT"], "auto_increment_id");
+    if (fields["Honorarios Pitlane (%)"] !== "" && fields["Honorarios Pitlane (%)"] != null) fields["Honorarios Pitlane (%)"] = Number(fields["Honorarios Pitlane (%)"]) * 100;
+    fields["Código PIT"] = readValue(properties["Código PIT"], "auto_increment_id");
     fields["Autorización de publicación"] = readValue(properties["Autorización de publicación"], "checkbox");
     fields["Fotos"] = readValue(properties["Fotos"], "files");
   }
