@@ -25,8 +25,7 @@ La integración interna debe tener permisos de lectura y escritura de contenido 
 Proyecto `pitlane-panel`, Preview, rama `feat/workspace-notion-jarvis-ops`:
 
 - `NOTION_API_KEY`: integración interna Notion con lectura/escritura en las bases de arriba.
-- `GEMINI_API_KEY`: clave de Google AI Studio para transcripción, razonamiento y function calling.
-- `GEMINI_MODEL`: opcional; modelo Gemini compatible con audio y function calling.
+- `JARVIS_GEMINI_PROXY_URL`: endpoint del proxy autenticado de Gemini en el Preview aislado de `pitlane-bot`. Ya está configurado en el Preview de `pitlane-panel`.
 - `JARVIS_SHEETS_WRITE_URL`: URL del nuevo puente Apps Script para escritura de catálogo.
 - `JARVIS_SHEETS_WRITE_SECRET`: secreto aleatorio compartido con Apps Script.
 
