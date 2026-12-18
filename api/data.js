@@ -280,7 +280,8 @@ async function relationTitleIndex() {
   return index;
 }
 function vehicleOwnerFields(fields) {
-  const rawName = String(fields["Propietario / contacto"] || "").trim();\n  const name = rawName.toLocaleLowerCase("es-AR") === "pendiente de identificar" ? "" : rawName;
+  const rawName = String(fields["Propietario / contacto"] || "").trim();
+  const name = rawName.toLocaleLowerCase("es-AR") === "pendiente de identificar" ? "" : rawName;
   const dni = String(fields["DNI / CUIT"] || "").trim();
   const phone = String(fields["Teléfono"] || "").trim();
   const email = String(fields.Email || "").trim();
