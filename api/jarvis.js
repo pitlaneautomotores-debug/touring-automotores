@@ -275,7 +275,7 @@ module.exports = async function (req, res) {
   if (req.method === "GET") {
     const missing = [];
     if (!process.env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
-    if (!process.env.JARVIS_NOTION_API_KEY) missing.push("NOTION_API_KEY");
+    if (!process.env.JARVIS_NOTION_API_KEY) missing.push("JARVIS_NOTION_API_KEY");
     return json(res, 200, { configured: missing.length === 0, missing });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
