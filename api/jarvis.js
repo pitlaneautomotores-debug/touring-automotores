@@ -230,6 +230,41 @@ async function actualizarRegistro(table, recordId, fields) {
   const page = await workspaceData.notion("pages/" + recordId, { method: "PATCH", body: JSON.stringify({ properties }) });
   return { actualizado: true, modulo: table, id: page.id, url: page.url };
 }
+async function inboxRequest(path, req, options = {}) {
+  const response = await fetch("https://pitlane-bot.vercel.app/api/" + path, {
+    ...options,
+    headers: { cookie: req?.headers?.cookie || "", accept: "application/json", ...(options.headers || {}) },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000)
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || "El Inbox no pudo completar la consulta.");
+  return body;
+}
+async function buscarConversaciones(query, req) {
+  const data = await inboxRequest("inbox-data", req);
+  const term = String(query || "").toLocaleLowerCase("es-AR").trim();
+  const leads = (data.leads || []).filter(item => [item.nombre,item.tel,item.canal,item.interes,item.ultimo_mensaje].join(" ").toLocaleLowerCase("es-AR").includes(term));
+  return { total: leads.length, conversaciones: leads.slice(0,15).map(item => ({ id:item.id,nombre:item.nombre,telefono:item.tel,canal:item.canal,interes:item.interes,ultimoMensaje:item.ultimo_mensaje,fecha:item.creado })) };
+}
+async function consultarMensajes(leadId, req) {
+  if (!leadId) return { error: "Necesito el ID de la conversación." };
+  const data = await inboxRequest("inbox-data?lead_id=" + encodeURIComponent(leadId), req);
+  return { mensajes: (data.messages || []).slice(-30).map(message => ({ direccion:message.direccion,texto:message.texto,fecha:message.creado })) };
+}
+function confirmedExternalSend(transcript, history) {
+  const previous = [...(history || [])].reverse().find(item => item.role === "assistant")?.content || "";
+  const asked = /confirm[aá]s|lo env[ií]o|lo mando|quer[eé]s que lo env[ií]e|¿env[ií]o/i.test(previous);
+  const answer = String(transcript || "").trim().toLocaleLowerCase("es-AR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  return asked && /^(si|confirmo|confirmado|dale|mandalo|envialo|de acuerdo|si,? envialo|si,? mandalo)[.! ]*$/.test(answer);
+}
+async function enviarRespuesta(leadId, texto, req, transcript, history) {
+  if (!confirmedExternalSend(transcript, history)) return { requiere_confirmacion:true,error:"Antes de enviar, mostrá el texto y pedí confirmación verbal. No se envió ningún mensaje." };
+  if (!leadId || !texto) return { error:"Falta la conversación o el texto de respuesta." };
+  const result = await inboxRequest("inbox-send", req, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({lead_id:String(leadId),texto:String(texto).trim()}) });
+  return { enviado:true,conversacion:String(leadId),resultado:result };
+}
+
 async function listarPendientes() {
   const pages = await workspaceData.querySource("tasks");
   const tasks = pages.map(page => workspaceData.toRecord(page, "tasks")).map(record => ({
@@ -247,9 +282,24 @@ async function listarPendientes() {
   return { total: tasks.length, tareas: tasks.slice(0,30) };
 }
 
-async function respond(transcript, history) {
+async function respond(transcript, history, req) {
   const tools = [{
     functionDeclarations: [
+      {
+        name: "buscar_conversaciones",
+        description: "Busca contactos y conversaciones del Inbox multicanal por nombre, teléfono, canal o interés.",
+        parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] }
+      },
+      {
+        name: "consultar_mensajes",
+        description: "Consulta el historial de mensajes de una conversación del Inbox usando su ID.",
+        parameters: { type: "OBJECT", properties: { lead_id: { type: "STRING" } }, required: ["lead_id"] }
+      },
+      {
+        name: "enviar_respuesta",
+        description: "Envía una respuesta por el canal de origen. SOLO ejecutar después de mostrar el texto al usuario y de que, en un turno posterior, confirme claramente que lo envíes. No ejecutar con el primer pedido.",
+        parameters: { type: "OBJECT", properties: { lead_id: { type: "STRING" }, texto: { type: "STRING" } }, required: ["lead_id","texto"] }
+      },
       {
         name: "listar_pendientes",
         description: "Consulta tareas activas de PITLANE en Notion. Usala para pendientes, agenda y actividades abiertas.",
@@ -285,11 +335,11 @@ async function respond(transcript, history) {
   const systemInstruction = [
     "Sos Jarvis, el agente operativo del Workspace de PITLANE. No sos un simple chatbot.",
     "Respondé en español argentino natural y en frases breves, aptas para voz.",
-    "Tenés acceso a los módulos de Notion: expedientes de vehículos, clientes, inspecciones, documentos, conversaciones y seguimiento, interesados, referencias de mercado, operaciones, historial, ideas y tareas.",
+    "También tenés acceso al Inbox multicanal de PITLANE: podés buscar conversaciones y consultar mensajes.\n    "Tenés acceso a los módulos de Notion: expedientes de vehículos, clientes, inspecciones, documentos, conversaciones y seguimiento, interesados, referencias de mercado, operaciones, historial, ideas y tareas.",
     "Para preguntas de datos operativos, consultá las herramientas antes de responder. Nunca inventes resultados.",
     "Cuando el usuario pida explícitamente crear o modificar un dato, ejecutá la acción en Notion. Para modificar, buscá primero el registro exacto y usá su ID real. Después confirmá qué cambió.",
     "Si la identidad del registro es ambigua, preguntá cuál es antes de modificarlo. Si falta un valor obligatorio, preguntá solo por ese dato.",
-    "No elimines registros, no envíes mensajes externos, no publiques vehículos, no apruebes captaciones ni cambies a Aprobado para publicar sin autorización expresa inequívoca.",
+    "No elimines registros ni publiques vehículos. Para enviar un mensaje externo, primero redactá el texto y preguntá si lo enviás; solo ejecutá enviar_respuesta si el usuario confirma claramente en el turno siguiente. No apruebes captaciones ni cambies a Aprobado para publicar sin autorización expresa inequívoca.",
     "Google Sheets se consulta desde el catálogo publicado. Solo ejecutá actualizar_catalogo si el puente de escritura responde correctamente; nunca afirmes un cambio si no hay confirmación del puente.",
     "No digas que una acción se completó si la herramienta devolvió un error o no se ejecutó."
   ].join("\n");
@@ -307,7 +357,7 @@ async function respond(transcript, history) {
       const args = call.args || {};
       let result;
       try {
-        if (call.name === "listar_pendientes") result = await listarPendientes();
+        if (call.name === "buscar_conversaciones") result = await buscarConversaciones(args.query || "", req);\n        else if (call.name === "consultar_mensajes") result = await consultarMensajes(args.lead_id, req);\n        else if (call.name === "enviar_respuesta") result = await enviarRespuesta(args.lead_id, args.texto, req, transcript, history);\n        else if (call.name === "listar_pendientes") result = await listarPendientes();
         else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");
         else if (call.name === "actualizar_catalogo") result = await actualizarCatalogo(args.id, args.fields || {});
         else if (call.name === "buscar_registros") result = await buscarRegistros(args.table, args.query || "");
@@ -344,7 +394,7 @@ module.exports = async function (req, res) {
     const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""));
     if (!transcript) return json(res, 422, { error: "No se detectó voz en el audio." });
     const history = readHistory(req);
-    const result = await respond(transcript, history);
+    const result = await respond(transcript, history, req);
     const nextHistory = [
       ...history,
       { role: "user", content: transcript },
