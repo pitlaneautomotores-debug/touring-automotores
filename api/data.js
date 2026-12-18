@@ -53,7 +53,8 @@ const MAP = {
     "Resumen de evaluación": ["Resumen de evaluación", "text"],
     "Pendientes principales": ["Pendientes principales", "text"],
     "Notas internas": ["Notas internas", "text"],
-    "Autorización de publicación": ["Autorización de publicación", "checkbox"],\n    "Fotos": ["Fotos", "files"]
+    "Autorización de publicación": ["Autorización de publicación", "checkbox"],
+    "Fotos": ["Fotos", "files"]
   },
   clients: {
     "Cliente": ["Cliente", "title"], "DNI / CUIT": ["DNI / CUIT", "text"],
