@@ -308,3 +308,7 @@ module.exports = async function(req, res) {
     return json(res, status === 401 || status === 403 ? 503 : status, { error: message });
   }
 };
+
+module.exports.dataTools = {
+  SOURCES, MAP, notion, querySource, buildProperties, toRecord, relationTitleIndex
+};
