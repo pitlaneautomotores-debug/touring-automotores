@@ -8,7 +8,7 @@
 - Respuesta mediante OpenAI Responses API.
 - Herramienta de solo lectura listar_pendientes, conectada a la fuente de datos Notion Actividad activa · tablero.
 - Voz de salida mediante SpeechSynthesis del navegador, activada desde la interacción inicial del usuario.
-- No se guardan archivos de audio ni transcripciones en PITLANE.
+- No se guardan archivos de audio ni transcripciones en una base de datos de PITLANE. El texto de los dos últimos intercambios se conserva temporalmente en una cookie cifrada durante un máximo de 8 horas; OpenAI Responses se invoca con store=false.
 - No se implementan escrituras, envío de mensajes, automatizaciones ni acceso a Airtable.
 
 ## Variables de entorno requeridas en Vercel Preview
@@ -32,7 +32,7 @@ Devuelve actividad, estado, prioridad, área, fecha objetivo, resultado esperado
 
 ## Límites de la primera versión
 
-- Una consulta de voz por turno; no hay historial conversacional persistente.
+- El backend conserva hasta dos intercambios recientes en una cookie HttpOnly cifrada, vinculada a la sesión y con vencimiento de 8 horas. El historial no se envía desde el cliente ni se guarda en una base de datos.
 - Grabación máxima de 30 segundos y 2,5 MB.
 - La síntesis de voz depende de las voces instaladas en Safari/iPadOS.
 - El iPad debe permanecer con el Workspace abierto, pantalla encendida, conexión a internet y permiso de micrófono concedido.

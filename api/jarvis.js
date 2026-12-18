@@ -1,8 +1,55 @@
 const { validSession, json } = require("./_lib/auth");
+const crypto = require("node:crypto");
 
 const NOTION_DATA_SOURCE_ID = "439c772f-057f-817b-bc90-000bbbc7866d";
 const OPENAI_URL = "https://api.openai.com/v1";
 const MAX_AUDIO_BYTES = 2.5 * 1024 * 1024;
+const HISTORY_COOKIE = "jarvis_context";
+const HISTORY_MAX_AGE = 60 * 60 * 8;
+
+function historySecret() {
+  return process.env.PITLANE_SSO_SECRET || process.env.SESSION_SECRET || "";
+}
+function cookieValue(req, name) {
+  const raw = req.headers.cookie || "";
+  const part = raw.split(";").map(x => x.trim()).find(x => x.startsWith(name + "="));
+  return part ? decodeURIComponent(part.slice(name.length + 1)) : "";
+}
+function readHistory(req) {
+  try {
+    const secret = historySecret();
+    const parts = cookieValue(req, HISTORY_COOKIE).split(".");
+    if (!secret || parts.length !== 3) return [];
+    const [ivPart, tagPart, dataPart] = parts;
+    const key = crypto.createHash("sha256").update(secret).digest();
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivPart, "base64url"));
+    decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
+    const clear = Buffer.concat([
+      decipher.update(Buffer.from(dataPart, "base64url")),
+      decipher.final()
+    ]).toString("utf8");
+    const history = JSON.parse(clear);
+    if (!Array.isArray(history)) return [];
+    return history.filter(x => ["user", "assistant"].includes(x.role) && typeof x.content === "string").slice(-4);
+  } catch {
+    return [];
+  }
+}
+function writeHistory(res, history) {
+  const secret = historySecret();
+  if (!secret) return;
+  const key = crypto.createHash("sha256").update(secret).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const clear = JSON.stringify(history.slice(-4).map(x => ({ role: x.role, content: String(x.content).slice(0, 500) })));
+  const encrypted = Buffer.concat([cipher.update(clear, "utf8"), cipher.final()]);
+  const token = [
+    iv.toString("base64url"),
+    cipher.getAuthTag().toString("base64url"),
+    encrypted.toString("base64url")
+  ].join(".");
+  res.setHeader("Set-Cookie", HISTORY_COOKIE + "=" + encodeURIComponent(token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=" + HISTORY_MAX_AGE);
+}
 
 function readText(item) {
   if (!item) return "";
@@ -100,7 +147,7 @@ async function transcribe(audioBase64, mimeType) {
   });
   return String(result.text || "").trim();
 }
-async function respond(transcript) {
+async function respond(transcript, history) {
   const tools = [{
     type: "function",
     name: "listar_pendientes",
@@ -122,7 +169,7 @@ async function respond(transcript) {
     method: "POST",
     headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model, instructions, input: transcript, tools, tool_choice: "auto",
+      model, instructions, input: [...history, { role: "user", content: transcript }], tools, tool_choice: "auto",
       max_output_tokens: 450, store: false
     })
   });
@@ -140,6 +187,7 @@ async function respond(transcript) {
     body: JSON.stringify({
       model, instructions,
       input: [
+        ...history,
         { role: "user", content: transcript },
         ...first.output,
         { type: "function_call_output", call_id: call.call_id, output: JSON.stringify(toolResult) }
@@ -163,7 +211,14 @@ module.exports = async function (req, res) {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""));
     if (!transcript) return json(res, 422, { error: "No se detectó voz en el audio." });
-    const result = await respond(transcript);
+    const history = readHistory(req);
+    const result = await respond(transcript, history);
+    const nextHistory = [
+      ...history,
+      { role: "user", content: transcript },
+      { role: "assistant", content: result.answer || "" }
+    ].slice(-4);
+    writeHistory(res, nextHistory);
     return json(res, 200, { transcript, answer: result.answer, tool: result.tool || null, toolResult: result.toolResult || null });
   } catch (error) {
     console.error("[JARVIS_ERROR]", error && (error.stack || error.message || String(error)));
