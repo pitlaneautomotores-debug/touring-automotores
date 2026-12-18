@@ -208,58 +208,136 @@ async function transcribe(audioBase64, mimeType) {
   return candidateText(result).replace(/^["“]|["”]$/g, "").trim();
 }
 
+const workspaceData = require("./data").dataTools;
+const WORKSPACE_TABLES = ["vehicles","clients","inspections","documents","followup","leads","market","operations","history","ideas","tasks"];
+
+function plain(value) {
+  if (value == null) return "";
+  if (Array.isArray(value)) return value.map(plain).join(" ");
+  if (typeof value === "object") return Object.values(value).map(plain).join(" ");
+  return String(value);
+}
+async function buscarRegistros(table, query) {
+  if (!WORKSPACE_TABLES.includes(table)) return { error: "Módulo no disponible." };
+  const pages = await workspaceData.querySource(table);
+  const names = table === "vehicles" ? await workspaceData.relationTitleIndex() : {};
+  const records = pages.map(page => workspaceData.toRecord(page, table, names));
+  const terms = String(query || "").toLocaleLowerCase("es-AR").split(/\s+/).filter(Boolean);
+  const matches = terms.length
+    ? records.filter(record => terms.every(term => plain(record.fields).toLocaleLowerCase("es-AR").includes(term)))
+    : records;
+  return { fuente: "Notion · " + table, total: matches.length, registros: matches.slice(0, 20).map(record => ({ id: record.id, url: record.url, fields: record.fields })) };
+}
+async function crearRegistro(table, fields) {
+  if (!WORKSPACE_TABLES.includes(table)) return { error: "Módulo no disponible." };
+  const properties = workspaceData.buildProperties(table, fields || {});
+  if (!Object.keys(properties).length) return { error: "No hay campos válidos para crear el registro." };
+  if (table === "vehicles") {
+    if (!fields?.Expediente || !fields?.Marca || !fields?.Modelo) return { error: "Para crear un expediente necesito nombre, marca y modelo." };
+    if (fields["Código PL definitivo"]) return { error: "No se puede asignar código comercial antes de aprobar la captación." };
+    if (!fields["Estado del proceso"]) properties["Estado comercial"] = { status: { name: "En evaluación" } };
+  }
+  const page = await workspaceData.notion("pages", {
+    method: "POST",
+    body: JSON.stringify({ parent: { type: "data_source_id", data_source_id: workspaceData.SOURCES[table] }, properties })
+  });
+  return { creado: true, modulo: table, id: page.id, url: page.url, titulo: page.properties?.[Object.keys(page.properties || {}).find(k => page.properties[k]?.type === "title")]?.title?.map(x => x.plain_text).join("") || "Registro" };
+}
+async function actualizarRegistro(table, recordId, fields) {
+  if (!WORKSPACE_TABLES.includes(table)) return { error: "Módulo no disponible." };
+  if (!/^[0-9a-f-]{32,36}$/i.test(String(recordId || ""))) return { error: "Necesito el identificador exacto del registro. Buscalo antes de modificarlo." };
+  const properties = workspaceData.buildProperties(table, fields || {});
+  if (!Object.keys(properties).length) return { error: "No hay campos válidos para actualizar." };
+  if (table === "vehicles" && fields?.["Código PL definitivo"] && !fields?.["Estado del proceso"]) {
+    const current = await workspaceData.notion("pages/" + recordId);
+    const status = current.properties?.["Estado comercial"]?.status?.name;
+    if (!["Captación aprobada","Aprobado para publicar","Publicado","En negociación","Reservado","Transferencia en curso","Entregado / cerrado","Vendido"].includes(status)) {
+      return { error: "Primero debe estar aprobada la captación para asignar un código comercial." };
+    }
+  }
+  const page = await workspaceData.notion("pages/" + recordId, { method: "PATCH", body: JSON.stringify({ properties }) });
+  return { actualizado: true, modulo: table, id: page.id, url: page.url };
+}
+async function listarPendientes() {
+  const pages = await workspaceData.querySource("tasks");
+  const tasks = pages.map(page => workspaceData.toRecord(page, "tasks")).map(record => ({
+    actividad: record.fields.Actividad,
+    estado: record.fields.Estado,
+    prioridad: record.fields.Prioridad,
+    area: record.fields["Área"],
+    fecha: record.fields["Fecha objetivo"],
+    resultado: record.fields["Resultado esperado"],
+    activa: record.fields.Activa,
+    url: record.url
+  })).filter(task => task.activa && ["Por hacer","En curso"].includes(task.estado));
+  const priority = { Alta: 0, Media: 1, Baja: 2 };
+  tasks.sort((a,b) => (priority[a.prioridad] ?? 3) - (priority[b.prioridad] ?? 3) || (a.fecha || "9999").localeCompare(b.fecha || "9999"));
+  return { total: tasks.length, tareas: tasks.slice(0,30) };
+}
+
 async function respond(transcript, history) {
   const tools = [{
     functionDeclarations: [
       {
         name: "listar_pendientes",
-        description: "Consulta las actividades activas de PITLANE en Notion. Usala cuando el usuario pregunte por pendientes, tareas, agenda o actividades abiertas. Es exclusivamente de lectura.",
+        description: "Consulta tareas activas de PITLANE en Notion. Usala para pendientes, agenda y actividades abiertas.",
         parameters: { type: "OBJECT", properties: {} }
       },
       {
         name: "consultar_catalogo",
-        description: "Busca vehículos actualmente publicados en el catálogo de Google Sheets. Usala cuando el usuario pregunte por autos disponibles, stock, modelos, versiones, años, kilometraje o precios. Es exclusivamente de lectura.",
-        parameters: {
-          type: "OBJECT",
-          properties: { query: { type: "STRING", description: "Marca, modelo, versión, año u otros términos para filtrar el catálogo. Cadena vacía para todos." } },
-          required: ["query"]
-        }
+        description: "Busca vehículos del catálogo publicado de Google Sheets. Es de solo lectura.",
+        parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Marca, modelo, versión o identificador. Vacío para todo." } }, required: ["query"] }
+      },
+      {
+        name: "buscar_registros",
+        description: "Busca registros en cualquier módulo del Workspace Notion. Siempre buscá antes de editar. Tablas: vehicles, clients, inspections, documents, followup, leads, market, operations, history, ideas, tasks.",
+        parameters: { type: "OBJECT", properties: { table: { type: "STRING", enum: WORKSPACE_TABLES }, query: { type: "STRING", description: "Nombre, patente, teléfono, modelo o términos de búsqueda." } }, required: ["table","query"] }
+      },
+      {
+        name: "crear_registro",
+        description: "Crea un registro nuevo en una base del Workspace Notion cuando el usuario lo pida expresamente. Tablas: vehicles, clients, inspections, documents, followup, leads, market, operations, history, ideas, tasks.",
+        parameters: { type: "OBJECT", properties: { table: { type: "STRING", enum: WORKSPACE_TABLES }, fields: { type: "OBJECT", description: "Campos del registro usando los nombres de campo visibles en PITLANE." } }, required: ["table","fields"] }
+      },
+      {
+        name: "actualizar_registro",
+        description: "Actualiza campos de un registro existente en Notion. Primero buscá el registro y verificá que sea el correcto. No borres registros, no publiques vehículos ni envíes mensajes.",
+        parameters: { type: "OBJECT", properties: { table: { type: "STRING", enum: WORKSPACE_TABLES }, recordId: { type: "STRING" }, fields: { type: "OBJECT" } }, required: ["table","recordId","fields"] }
       }
     ]
   }];
   const systemInstruction = [
-    "Sos Jarvis, el asistente operativo de PITLANE.",
-    "Respondé siempre en español argentino natural, con frases breves y claras, adecuadas para escucharse en voz alta.",
-    "No afirmes que sos ChatGPT ni que compartís automáticamente sus conversaciones o memoria.",
-    "Para preguntas sobre pendientes, tareas, agenda o actividades abiertas, usá listar_pendientes antes de responder.",
-    "Para preguntas sobre vehículos, stock, versiones, kilometraje o precios, usá consultar_catalogo antes de responder.",
-    "Usá únicamente los datos devueltos por las herramientas. No inventes vehículos, disponibilidad, precios, fechas, prioridades ni resultados.",
-    "Si una herramienta informa un error o no está configurada, explicalo claramente. No simules haber consultado una fuente.",
-    "En esta primera versión solo podés consultar información. No crees, edites, completes ni elimines tareas, no cambies datos y no envíes mensajes."
+    "Sos Jarvis, el agente operativo del Workspace de PITLANE. No sos un simple chatbot.",
+    "Respondé en español argentino natural y en frases breves, aptas para voz.",
+    "Tenés acceso a los módulos de Notion: expedientes de vehículos, clientes, inspecciones, documentos, conversaciones y seguimiento, interesados, referencias de mercado, operaciones, historial, ideas y tareas.",
+    "Para preguntas de datos operativos, consultá las herramientas antes de responder. Nunca inventes resultados.",
+    "Cuando el usuario pida explícitamente crear o modificar un dato, ejecutá la acción en Notion. Para modificar, buscá primero el registro exacto y usá su ID real. Después confirmá qué cambió.",
+    "Si la identidad del registro es ambigua, preguntá cuál es antes de modificarlo. Si falta un valor obligatorio, preguntá solo por ese dato.",
+    "No elimines registros, no envíes mensajes externos, no publiques vehículos, no apruebes captaciones ni cambies a Aprobado para publicar sin autorización expresa inequívoca.",
+    "La planilla Google Sheets se consulta desde el catálogo publicado, que por ahora es de solo lectura. No afirmes que modificaste Sheets.",
+    "No digas que una acción se completó si la herramienta devolvió un error o no se ejecutó."
   ].join("\n");
-  const contents = history.map(item => ({
-    role: item.role === "assistant" ? "model" : "user",
-    parts: [{ text: item.content }]
-  }));
+  const contents = history.map(item => ({ role: item.role === "assistant" ? "model" : "user", parts: [{ text: item.content }] }));
   contents.push({ role: "user", parts: [{ text: transcript }] });
   let response = await geminiGenerate(contents, { systemInstruction, tools });
-  const usedTools = [];
-  const results = [];
-  for (let round = 0; round < 3; round++) {
+  const usedTools = [], results = [];
+  for (let round = 0; round < 4; round++) {
     const modelContent = candidateContent(response);
     const calls = (modelContent.parts || []).filter(part => part.functionCall).map(part => part.functionCall);
     if (!calls.length) return { answer: candidateText(response), tools: usedTools, toolResults: results };
     contents.push(modelContent);
     const functionResponses = [];
-    for (const call of calls.slice(0, 2)) {
+    for (const call of calls.slice(0, 3)) {
       const args = call.args || {};
       let result;
       try {
         if (call.name === "listar_pendientes") result = await listarPendientes();
         else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");
+        else if (call.name === "buscar_registros") result = await buscarRegistros(args.table, args.query || "");
+        else if (call.name === "crear_registro") result = await crearRegistro(args.table, args.fields || {});
+        else if (call.name === "actualizar_registro") result = await actualizarRegistro(args.table, args.recordId, args.fields || {});
         else result = { error: "Herramienta no disponible." };
       } catch (error) {
-        result = { error: error.message || "No se pudo consultar la fuente." };
+        result = { error: error.message || "No se pudo completar la operación." };
       }
       usedTools.push(call.name);
       results.push({ tool: call.name, result });
@@ -270,16 +348,17 @@ async function respond(transcript, history) {
   }
   return { answer: candidateText(response) || "La consulta superó el límite de pasos de esta versión.", tools: usedTools, toolResults: results };
 }
+
 module.exports = async function (req, res) {
   if (!validSession(req)) return json(res, 401, { error: "Sesión vencida. Volvé a ingresar." });
   if (req.method === "GET") {
     const missing = [];
     if (!process.env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
-    if (!process.env.JARVIS_NOTION_API_KEY) missing.push("JARVIS_NOTION_API_KEY");
+    if (!process.env.NOTION_API_KEY) missing.push("NOTION_API_KEY");
     return json(res, 200, { configured: missing.length === 0, missing });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
-  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });
+  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });\n  if (!process.env.NOTION_API_KEY) return json(res, 503, { error: "Falta configurar NOTION_API_KEY con permisos de lectura y escritura para el Workspace." });
   try {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""));
