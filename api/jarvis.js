@@ -1,0 +1,175 @@
+const { validSession, json } = require("./_lib/auth");
+
+const NOTION_DATA_SOURCE_ID = "439c772f-057f-817b-bc90-000bbbc7866d";
+const OPENAI_URL = "https://api.openai.com/v1";
+const MAX_AUDIO_BYTES = 2.5 * 1024 * 1024;
+
+function readText(item) {
+  if (!item) return "";
+  if (typeof item === "string") return item;
+  if (Array.isArray(item)) return item.map(x => x.plain_text || x.text?.content || "").join("");
+  return item.plain_text || item.name || "";
+}
+function getTask(page) {
+  const p = page.properties || {};
+  return {
+    actividad: readText(p.Actividad?.title),
+    estado: p.Estado?.status?.name || "",
+    prioridad: p.Prioridad?.select?.name || "",
+    area: p["Área"]?.select?.name || "",
+    fecha: p["Fecha objetivo"]?.date?.start || "",
+    resultado: readText(p["Resultado esperado"]?.rich_text),
+    url: page.url || ""
+  };
+}
+async function listarPendientes() {
+  const token = String(process.env.NOTION_API_KEY || "").trim();
+  if (!token) return { error: "La integración de Notion todavía no está configurada en el backend." };
+  const response = await fetch("https://api.notion.com/v1/data_sources/" + NOTION_DATA_SOURCE_ID + "/query", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Notion-Version": "2025-09-03",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      page_size: 100,
+      filter: {
+        and: [
+          { property: "Activa", checkbox: { equals: true } },
+          { property: "Estado", status: { does_not_equal: "Hecha" } }
+        ]
+      }
+    })
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.message || body.error || "No se pudo consultar Notion.");
+    error.status = response.status;
+    throw error;
+  }
+  const priority = { Alta: 0, Media: 1, Baja: 2 };
+  const tasks = (body.results || []).map(getTask).filter(t => t.actividad);
+  tasks.sort((a, b) =>
+    (priority[a.prioridad] ?? 3) - (priority[b.prioridad] ?? 3) ||
+    (a.fecha || "9999").localeCompare(b.fecha || "9999")
+  );
+  return { total: tasks.length, tareas: tasks.slice(0, 30) };
+}
+function outputText(response) {
+  if (typeof response.output_text === "string") return response.output_text.trim();
+  return (response.output || []).filter(x => x.type === "message")
+    .flatMap(x => x.content || []).filter(x => x.type === "output_text")
+    .map(x => x.text || "").join("\n").trim();
+}
+async function openAI(path, options) {
+  const response = await fetch(OPENAI_URL + path, options);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.error?.message || "OpenAI no pudo procesar la solicitud.");
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+async function transcribe(audioBase64, mimeType) {
+  const buffer = Buffer.from(audioBase64, "base64");
+  if (!buffer.length || buffer.length > MAX_AUDIO_BYTES) {
+    const error = new Error("El audio está vacío o supera el límite de 2,5 MB.");
+    error.status = 413;
+    throw error;
+  }
+  const safeMime = String(mimeType || "").split(";")[0].toLowerCase();
+  const extension = safeMime === "audio/mp4" || safeMime === "audio/m4a" ? "m4a"
+    : safeMime === "audio/webm" ? "webm"
+    : safeMime === "audio/wav" || safeMime === "audio/x-wav" ? "wav"
+    : safeMime === "audio/mpeg" ? "mp3" : "";
+  if (!extension) {
+    const error = new Error("Formato de audio no compatible con la transcripción.");
+    error.status = 415;
+    throw error;
+  }
+  const form = new FormData();
+  form.append("file", new Blob([buffer], { type: safeMime }), "jarvis-audio." + extension);
+  form.append("model", process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-transcribe");
+  form.append("language", "es");
+  const result = await openAI("/audio/transcriptions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY },
+    body: form
+  });
+  return String(result.text || "").trim();
+}
+async function respond(transcript) {
+  const tools = [{
+    type: "function",
+    name: "listar_pendientes",
+    description: "Consulta las actividades activas de PITLANE en Notion. Usala cuando el usuario pregunte por pendientes, tareas, agenda o actividades abiertas. Es exclusivamente de lectura.",
+    parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+    strict: true
+  }];
+  const instructions = [
+    "Sos Jarvis, el asistente operativo de PITLANE.",
+    "Respondé siempre en español argentino natural, con frases breves y claras, adecuadas para escucharse en voz alta.",
+    "No afirmes que sos ChatGPT ni que compartís automáticamente sus conversaciones o memoria.",
+    "Para preguntas sobre pendientes, tareas, agenda o actividades abiertas, usá listar_pendientes antes de responder.",
+    "Las tareas abiertas son las que están activas y no tienen estado Hecha. No inventes tareas, fechas, prioridades ni resultados.",
+    "Si la herramienta informa un error o no está configurada, explicalo claramente. No simules haber consultado Notion.",
+    "En esta primera versión solo podés consultar información. No crees, edites, completes ni elimines tareas y no envíes mensajes."
+  ].join("\n");
+  const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
+  const first = await openAI("/responses", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model, instructions, input: transcript, tools, tool_choice: "auto",
+      max_output_tokens: 450, store: false
+    })
+  });
+  const call = (first.output || []).find(item => item.type === "function_call" && item.name === "listar_pendientes");
+  if (!call) return { answer: outputText(first) || "No pude preparar una respuesta." };
+  let toolResult;
+  try {
+    toolResult = await listarPendientes();
+  } catch (error) {
+    toolResult = { error: error.message || "No se pudo consultar Notion." };
+  }
+  const second = await openAI("/responses", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model, instructions,
+      input: [
+        { role: "user", content: transcript },
+        ...first.output,
+        { type: "function_call_output", call_id: call.call_id, output: JSON.stringify(toolResult) }
+      ],
+      max_output_tokens: 450, store: false
+    })
+  });
+  return { answer: outputText(second), tool: "listar_pendientes", toolResult };
+}
+module.exports = async function (req, res) {
+  if (!validSession(req)) return json(res, 401, { error: "Sesión vencida. Volvé a ingresar." });
+  if (req.method === "GET") {
+    const missing = [];
+    if (!process.env.OPENAI_API_KEY) missing.push("OPENAI_API_KEY");
+    if (!process.env.NOTION_API_KEY) missing.push("NOTION_API_KEY");
+    return json(res, 200, { configured: missing.length === 0, missing });
+  }
+  if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
+  if (!process.env.OPENAI_API_KEY) return json(res, 503, { error: "Falta configurar OPENAI_API_KEY en Vercel." });
+  try {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""));
+    if (!transcript) return json(res, 422, { error: "No se detectó voz en el audio." });
+    const result = await respond(transcript);
+    return json(res, 200, { transcript, answer: result.answer, tool: result.tool || null, toolResult: result.toolResult || null });
+  } catch (error) {
+    console.error("[JARVIS_ERROR]", error && (error.stack || error.message || String(error)));
+    return json(res, error.status && error.status >= 400 && error.status < 500 ? error.status : 502, {
+      error: error.message || "Jarvis no pudo completar la consulta."
+    });
+  }
+};
+module.exports.config = { api: { bodyParser: { sizeLimit: "4mb" } } };
