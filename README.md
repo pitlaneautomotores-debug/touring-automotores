@@ -10,18 +10,30 @@ Inicio, Captación, Inbox, Jarvis, Stock, Expedientes, Operación y Valores.
 
 - Notion: fuente operativa para expedientes, clientes, inspecciones, documentos, seguimiento, interesados, mercado, operaciones, historial, ideas y actividades.
 - Google Sheets: catálogo comercial; lectura mediante CSV publicado y escritura mediante puente Apps Script independiente cuando esté configurado.
-- Vercel: hosting y backend privado.
-- Meta: mensajería multicanal mediante el proyecto Pitlane Bot.
-- Supabase: no retirar hasta verificar los usos de almacenamiento y backend.
-- Airtable: eliminado del código del Workspace; expedientes, clientes y adjuntos pasan a Notion.
+- Cloudflare Workers: hosting de la aplicación, recursos estáticos y API privada.
+- Meta: mensajería multicanal mediante el proyecto Pitlane Bot existente.
+- Supabase: conservar mientras el backend de mensajería siga almacenando conversaciones allí.
+- Airtable: eliminado del código operativo del Workspace.
 
-## Desarrollo
+## Desarrollo local
 
 ```sh
 npm install
-npm run dev
+npm run build
+npm run dev:cloudflare
 ```
 
-## Configuración
+## Despliegue
 
-Ver [docs/jarvis-setup.md](docs/jarvis-setup.md). La aplicación requiere variables de entorno privadas en Vercel Preview. No se debe marcar como operativa una integración hasta probar una lectura y una escritura reales.
+La configuración está en `wrangler.jsonc`. Cloudflare Workers sirve `dist/` y enruta los endpoints `/api/*` mediante `worker/index.js`.
+
+```sh
+npm run build
+npm run deploy:cloudflare
+```
+
+Antes del primer despliegue, configurar los secretos de Worker indicados en [docs/cloudflare-migration.md](docs/cloudflare-migration.md). No guardar credenciales en Git ni en variables expuestas al navegador.
+
+## Integraciones
+
+El Workspace utiliza Notion para los expedientes y documentos, Google Sheets para la lectura del catálogo y el servicio Pitlane Bot existente para el Inbox multicanal. La migración de hosting no modifica el bot de producción, Meta, Supabase ni el webhook de Google Sheets. Una integración solo se considera operativa después de probar su recorrido real de lectura y escritura.
