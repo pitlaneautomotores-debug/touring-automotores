@@ -6,8 +6,8 @@
     "dev": "vite",
     "build": "vite build && cp workspace.html captacion.html inbox.html inbox-embedded.html dist/",
     "preview": "vite preview",
-    "dev:cloudflare": "npx wrangler dev",
-    "deploy:cloudflare": "npx wrangler deploy"
+    "dev:cloudflare": "wrangler dev",
+    "deploy:cloudflare": "wrangler deploy"
   },
   "dependencies": {
     "lucide-react": "0.468.0",
@@ -17,6 +17,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "4.3.4",
     "typescript": "5.7.2",
-    "vite": "6.0.7"
+    "vite": "6.0.7",
+    "wrangler": "4.176.0"
   }
 }
