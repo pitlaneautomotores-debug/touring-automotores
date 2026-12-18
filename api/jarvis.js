@@ -129,22 +129,24 @@ async function actualizarCatalogo(id, fields) {
 function geminiModel() {
   return process.env.GEMINI_MODEL || "gemini-3.8-flash";
 }
-async function geminiGenerate(contents, options = {}) {
-  const key = String(process.env.GEMINI_API_KEY || "").trim();
-  if (!key) throw new Error("Falta configurar GEMINI_API_KEY en Vercel.");
-  const response = await fetch(GEMINI_URL + encodeURIComponent(geminiModel()) + ":generateContent", {
+async function geminiGenerate(contents, options = {}, req) {
+  const proxy = String(process.env.JARVIS_GEMINI_PROXY_URL || "").trim();
+  if (!proxy) throw new Error("Falta configurar JARVIS_GEMINI_PROXY_URL en Vercel.");
+  const response = await fetch(proxy, {
     method: "POST",
-    headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+    headers: { cookie: req?.headers?.cookie || "", "Content-Type": "application/json" },
     body: JSON.stringify({
+      model: geminiModel(),
       contents,
       ...(options.systemInstruction ? { systemInstruction: { parts: [{ text: options.systemInstruction }] } } : {}),
       ...(options.tools ? { tools: options.tools } : {}),
       generationConfig: { temperature: 0.25, maxOutputTokens: 500 }
-    })
+    }),
+    signal: AbortSignal.timeout(55000)
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(body.error?.message || "Gemini no pudo procesar la solicitud.");
+    const error = new Error(body.error || "Gemini no pudo procesar la solicitud.");
     error.status = response.status;
     throw error;
   }
@@ -156,7 +158,7 @@ function candidateContent(response) {
 function candidateText(response) {
   return (candidateContent(response).parts || []).filter(part => typeof part.text === "string").map(part => part.text).join("\n").trim();
 }
-async function transcribe(audioBase64, mimeType) {
+async function transcribe(audioBase64, mimeType, req) {
   const buffer = Buffer.from(audioBase64, "base64");
   if (!buffer.length || buffer.length > MAX_AUDIO_BYTES) {
     const error = new Error("El audio está vacío o supera el límite de 2,5 MB.");
@@ -346,7 +348,7 @@ async function respond(transcript, history, req) {
   ].join("\n");
   const contents = history.map(item => ({ role: item.role === "assistant" ? "model" : "user", parts: [{ text: item.content }] }));
   contents.push({ role: "user", parts: [{ text: transcript }] });
-  let response = await geminiGenerate(contents, { systemInstruction, tools });
+  let response = await geminiGenerate(contents, { systemInstruction, tools }, req);
   const usedTools = [], results = [];
   for (let round = 0; round < 4; round++) {
     const modelContent = candidateContent(response);
@@ -376,7 +378,7 @@ async function respond(transcript, history, req) {
       functionResponses.push({ functionResponse: { name: call.name, response: { result } } });
     }
     contents.push({ role: "user", parts: functionResponses });
-    response = await geminiGenerate(contents, { systemInstruction, tools });
+    response = await geminiGenerate(contents, { systemInstruction, tools }, req);
   }
   return { answer: candidateText(response) || "La consulta superó el límite de pasos de esta versión.", tools: usedTools, toolResults: results };
 }
@@ -385,17 +387,17 @@ module.exports = async function (req, res) {
   if (!validSession(req)) return json(res, 401, { error: "Sesión vencida. Volvé a ingresar." });
   if (req.method === "GET") {
     const missing = [];
-    if (!process.env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
+    if (!process.env.JARVIS_GEMINI_PROXY_URL) missing.push("JARVIS_GEMINI_PROXY_URL");
     if (!process.env.NOTION_API_KEY) missing.push("NOTION_API_KEY");
     const sheetsWritable = Boolean(process.env.JARVIS_SHEETS_WRITE_URL && process.env.JARVIS_SHEETS_WRITE_SECRET);
     return json(res, 200, { configured: missing.length === 0, missing, capabilities: { notion: process.env.NOTION_API_KEY ? "read-write" : "not-configured", googleSheets: sheetsWritable ? "read-write" : "read-only" } });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
-  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });
+  if (!process.env.JARVIS_GEMINI_PROXY_URL) return json(res, 503, { error: "Falta configurar JARVIS_GEMINI_PROXY_URL en Vercel." });
   if (!process.env.NOTION_API_KEY) return json(res, 503, { error: "Falta configurar NOTION_API_KEY con permisos de lectura y escritura para el Workspace." });
   try {
     const body = req.body && typeof req.body === "object" ? req.body : {};
-    const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""));
+    const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""), req);
     if (!transcript) return json(res, 422, { error: "No se detectó voz en el audio." });
     const history = readHistory(req);
     const result = await respond(transcript, history, req);
