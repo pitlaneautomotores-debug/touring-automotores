@@ -280,7 +280,7 @@ async function relationTitleIndex() {
   return index;
 }
 function vehicleOwnerFields(fields) {
-  const name = String(fields["Propietario / contacto"] || "").trim();
+  const rawName = String(fields["Propietario / contacto"] || "").trim();\n  const name = rawName.toLocaleLowerCase("es-AR") === "pendiente de identificar" ? "" : rawName;
   const dni = String(fields["DNI / CUIT"] || "").trim();
   const phone = String(fields["Teléfono"] || "").trim();
   const email = String(fields.Email || "").trim();
@@ -293,7 +293,7 @@ function vehicleOwnerFields(fields) {
   if (phone) result["Teléfono"] = phone;
   if (email) result.Email = email;
   if (titular === "Sí") result["Condición frente al vehículo"] = "Titular registral";
-  else if (titular === "No") result["Condición frente al vehículo"] = "Apoderado";
+  else if (titular === "No") result["Condición frente al vehículo"] = "Pendiente";
   if (validOrigins.includes(origin)) result["Canal de origen"] = origin;
   return result;
 }
