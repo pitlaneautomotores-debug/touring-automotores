@@ -51,7 +51,7 @@ const MAP = {
     "Modalidad de honorarios": ["Modalidad de honorarios", "select"],
     "Honorarios Pitlane (%)": ["Honorarios Pitlane (%)", "number"],
     "Neto pretendido": ["Neto pretendido", "number"],
-    "Precio de publicación propuesto": ["Precio de publicación propuesto", "number"],
+    "Precio de publicación propuesto": ["Precio de publicación propuesto", "number"],\n    "Fecha de publicación": ["Fecha de publicación", "date"],\n    "Canales de publicación": ["Canales de publicación", "multi_select"],\n    "Enlaces a publicaciones": ["Enlaces a publicaciones", "text"],
     "Condiciones / margen autorizado": ["Condiciones / margen autorizado", "text"],
     "Resumen de evaluación": ["Resumen de evaluación", "text"],
     "Pendientes principales": ["Pendientes principales", "text"],
@@ -169,7 +169,7 @@ function readValue(property, type) {
     case "title": return textValue(property.title);
     case "text": return textValue(property.rich_text);
     case "number": return property.number ?? "";
-    case "select": return property.select?.name || "";
+    case "select": return property.select?.name || "";\n    case "multi_select": return (property.multi_select || []).map(item => item.name).join(", ");
     case "status": return property.status?.name || "";
     case "date": return property.date?.start || "";
     case "checkbox": return Boolean(property.checkbox);
@@ -189,7 +189,7 @@ function writeValue(type, value) {
     return { [key]: content ? [{ type: "text", text: { content } }] : [] };
   }
   if (type === "number") return { number: value === "" || value === null ? null : Number(value) };
-  if (type === "select" || type === "status") return { [type]: value ? { name: String(value) } : null };
+  if (type === "select" || type === "status") return { [type]: value ? { name: String(value) } : null };\n  if (type === "multi_select") { const values = Array.isArray(value) ? value : String(value || "").split(/[,;]+/); return { multi_select: values.map(item => String(item).trim()).filter(Boolean).map(name => ({ name })) }; }
   if (type === "date") return { date: value ? { start: String(value) } : null };
   if (type === "checkbox") return { checkbox: Boolean(value) };
   if (type === "files") return { files: (Array.isArray(value) ? value : []).filter(file => file?.url).map(file => ({ type: "external", name: String(file.filename || "archivo"), external: { url: String(file.url) } })) };
@@ -212,7 +212,7 @@ function buildProperties(table, fields) {
       if (type === "number") properties[name] = { number: null };
       else if (type === "date") properties[name] = { date: null };
       else if (type === "relation") properties[name] = { relation: [] };
-      else if (type === "select" || type === "status") properties[name] = { [type]: null };
+      else if (type === "select" || type === "status") properties[name] = { [type]: null };\n      else if (type === "multi_select") properties[name] = { multi_select: [] };
       else if (type === "url" || type === "email" || type === "phone_number") properties[name] = { [type]: null };
       else if (type === "text" || type === "title") properties[name] = writeValue(type, "");
       continue;
