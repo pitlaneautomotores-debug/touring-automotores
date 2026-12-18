@@ -63,3 +63,19 @@
 @keyframes pl-page-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 @keyframes pl-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.workspace *, .workspace *::before,.workspace *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+.workspace[data-theme="dark"]{--accent:#f2f2f2;--accent-ink:#080808;--green:#d0d0d0;--amber:#bdbdbd;--red:#a8a8a8;--blue:#e2e2e2;--text:#f7f7f7;--soft:#d0d0d0;--muted:#999}
+.workspace[data-theme="light"]{--accent:#111;--accent-ink:#fff;--green:#333;--amber:#555;--red:#777;--blue:#222;--text:#111;--soft:#333;--muted:#666}
+.workspace .capture-record-list{display:grid;gap:9px;width:100%}
+.workspace .capture-record-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(135px,170px) minmax(145px,180px) minmax(150px,1fr);align-items:end;gap:10px;padding:13px;border:1px solid var(--pl-line);border-radius:12px;background:var(--pl-card)}
+.workspace .capture-document-row{grid-template-columns:minmax(140px,1fr) minmax(135px,165px) minmax(160px,1.2fr)}
+.workspace .capture-record-row>div:first-child{display:grid;gap:5px;align-self:center;min-width:0}
+.workspace .capture-record-row>div:first-child b{font-size:11px;color:var(--pl-text)}
+.workspace .capture-record-row>div:first-child small{font-size:9px;line-height:1.45;color:var(--pl-muted)}
+.workspace .capture-record-row .form-field{min-width:0}
+.workspace .capture-record-row .form-field>span{font-size:8px;letter-spacing:.6px}
+.workspace .capture-record-row .form-field input,.workspace .capture-record-row .form-field select{min-height:36px;height:36px;font-size:10px;padding:0 9px}
+.workspace .capture-subhead{padding:16px 2px 5px;font-size:9px;letter-spacing:1.4px;font-weight:700;color:var(--pl-muted)}
+.workspace .capture-record-row .form-field.wide{grid-column:auto}
+@media(max-width:980px){.workspace .capture-record-row{grid-template-columns:1fr 1fr}.workspace .capture-record-row>div:first-child{grid-column:1/-1}.workspace .capture-document-row{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.workspace .capture-record-row,.workspace .capture-document-row{grid-template-columns:1fr;gap:8px;padding:11px}.workspace .capture-record-row>div:first-child{grid-column:auto}.workspace .capture-record-row .form-field.wide{grid-column:auto}.workspace .capture-record-row .form-field input,.workspace .capture-record-row .form-field select{height:42px;min-height:42px;font-size:13px}}
