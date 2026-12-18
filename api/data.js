@@ -1,6 +1,6 @@
 const { validSession, json } = require("./_lib/auth");
 
-const NOTION_VERSION = "2025-09-03";
+const NOTION_VERSION = "2026-12-01";
 const SOURCES = {
   vehicles: "439c772f-057f-8108-a8b1-000bf262bcc3",
   clients: "439c772f-057f-81a0-aa74-000b7fab774e",
