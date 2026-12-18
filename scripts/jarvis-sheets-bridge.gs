@@ -6,7 +6,7 @@
  * Required Script Property:
  *   PITLANE_JARVIS_SHARED_SECRET = same random secret as Vercel JARVIS_SHEETS_WRITE_SECRET
  *
- * Deploy as a Web App, execute as the spreadsheet owner, access restricted to the owner.
+ * Deploy as a Web App, execute as the spreadsheet owner, allow access to anyone; every POST is authenticated by the shared secret checked below.
  * The URL is configured in Vercel as JARVIS_SHEETS_WRITE_URL.
  */
 const PITLANE_SHEET_GID = 1001;
