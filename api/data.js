@@ -216,7 +216,7 @@ function buildProperties(table, fields) {
       else if (type === "text" || type === "title") properties[name] = writeValue(type, "");
       continue;
     }
-    const property = writeValue(type, value);
+    const property = writeValue(type, normalizedValue);
     if (property) properties[name] = property;
   }
   return properties;
