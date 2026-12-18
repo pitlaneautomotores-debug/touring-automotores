@@ -17,13 +17,13 @@
 - OPENAI_API_KEY: clave de API de OpenAI, solo backend.
 - OPENAI_MODEL: opcional; por defecto gpt-4.1-mini.
 - OPENAI_TRANSCRIBE_MODEL: opcional; por defecto gpt-transcribe.
-- NOTION_API_KEY: secreto de la integración interna de Notion, solo backend.
+- JARVIS_NOTION_API_KEY: secreto de la integración interna de Notion, solo backend.
 
 No pegar secretos en el repositorio, el frontend, Notion ni el chat.
 
 ## Permisos de Notion
 
-La integración interna debe tener permiso de lectura de contenido y acceso compartido a la base Actividad activa · tablero. El data source utilizado por el endpoint es 439c772f-057f-817b-bc90-000bbbc7866d.
+Crear una integración interna exclusiva para Jarvis, con permiso de lectura de contenido. Compartir únicamente la base Actividad activa · tablero con esa integración. No reutilizar la integración de escritura del Workspace general ni compartir otras bases con Jarvis. El data source utilizado por el endpoint es 439c772f-057f-817b-bc90-000bbbc7866d.
 
 La herramienta consulta:
 - Activa = true
