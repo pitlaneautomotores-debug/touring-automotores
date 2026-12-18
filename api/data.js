@@ -287,16 +287,14 @@ function vehicleOwnerFields(fields) {
   const origin = String(fields["Origen del contacto"] || "").trim();
   const validOrigins = ["WhatsApp","Instagram","Facebook","Referido","Web","Otro"];
   const titular = String(fields["¿Es titular registral?"] || "").trim();
-  return {
-    "Cliente": name || phone || dni || "Titular sin identificar",
-    "DNI / CUIT": dni,
-    "Teléfono": phone,
-    "Email": email,
-    "Tipo de cliente": "Propietario",
-    "Estado": "Potencial",
-    "Condición frente al vehículo": titular === "Sí" ? "Titular registral" : titular === "No" ? "Apoderado" : "Pendiente",
-    "Canal de origen": validOrigins.includes(origin) ? origin : "Otro"
-  };
+  const result = { "Cliente": name || phone || dni || "Titular sin identificar" };
+  if (dni) result["DNI / CUIT"] = dni;
+  if (phone) result["Teléfono"] = phone;
+  if (email) result.Email = email;
+  if (titular === "Sí") result["Condición frente al vehículo"] = "Titular registral";
+  else if (titular === "No") result["Condición frente al vehículo"] = "Apoderado";
+  if (validOrigins.includes(origin)) result["Canal de origen"] = origin;
+  return result;
 }
 async function syncVehicleOwner(vehicleId, fields, currentPage) {
   if (fields.Cliente && (Array.isArray(fields.Cliente) ? fields.Cliente.length : true)) return null;
@@ -322,6 +320,10 @@ async function syncVehicleOwner(vehicleId, fields, currentPage) {
     clientProperties.Vehículos = { relation: [...new Set([...existingVehicleIds, vehicleId])].map(id => ({ id })) };
     await notion("pages/" + ownerId, { method: "PATCH", body: JSON.stringify({ properties: clientProperties }) });
   } else {
+    clientProperties["Tipo de cliente"] = { select: { name: "Propietario" } };
+    clientProperties.Estado = { status: { name: "Potencial" } };
+    if (!clientProperties["Condición frente al vehículo"]) clientProperties["Condición frente al vehículo"] = { select: { name: "Pendiente" } };
+    if (!clientProperties["Canal de origen"]) clientProperties["Canal de origen"] = { select: { name: "Otro" } };
     clientProperties.Vehículos = { relation: [{ id: vehicleId }] };
     const createdClient = await notion("pages", {
       method: "POST",
