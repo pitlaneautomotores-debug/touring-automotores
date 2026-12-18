@@ -199,7 +199,7 @@ export default function Jarvis() {
         {answer && <div className="jarvis-answer"><span>JARVIS</span><p>{answer}</p></div>}
       </div>}
 
-      <div className="jarvis-footnote"><Check size={13}/> Consultas de solo lectura · No se guardan grabaciones ni transcripciones en PITLANE.</div>
+      <div className="jarvis-footnote"><Check size={13}/> Solo lectura · El audio no se conserva; el contexto textual se cifra por 8 horas.</div>
     </section>
   );
 }
