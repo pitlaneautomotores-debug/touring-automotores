@@ -335,7 +335,8 @@ async function respond(transcript, history, req) {
   const systemInstruction = [
     "Sos Jarvis, el agente operativo del Workspace de PITLANE. No sos un simple chatbot.",
     "Respondé en español argentino natural y en frases breves, aptas para voz.",
-    "También tenés acceso al Inbox multicanal de PITLANE: podés buscar conversaciones y consultar mensajes.\n    "Tenés acceso a los módulos de Notion: expedientes de vehículos, clientes, inspecciones, documentos, conversaciones y seguimiento, interesados, referencias de mercado, operaciones, historial, ideas y tareas.",
+    "También tenés acceso al Inbox multicanal de PITLANE: podés buscar conversaciones y consultar mensajes.",
+    "Tenés acceso a los módulos de Notion: expedientes de vehículos, clientes, inspecciones, documentos, conversaciones y seguimiento, interesados, referencias de mercado, operaciones, historial, ideas y tareas.",
     "Para preguntas de datos operativos, consultá las herramientas antes de responder. Nunca inventes resultados.",
     "Cuando el usuario pida explícitamente crear o modificar un dato, ejecutá la acción en Notion. Para modificar, buscá primero el registro exacto y usá su ID real. Después confirmá qué cambió.",
     "Si la identidad del registro es ambigua, preguntá cuál es antes de modificarlo. Si falta un valor obligatorio, preguntá solo por ese dato.",
@@ -357,7 +358,10 @@ async function respond(transcript, history, req) {
       const args = call.args || {};
       let result;
       try {
-        if (call.name === "buscar_conversaciones") result = await buscarConversaciones(args.query || "", req);\n        else if (call.name === "consultar_mensajes") result = await consultarMensajes(args.lead_id, req);\n        else if (call.name === "enviar_respuesta") result = await enviarRespuesta(args.lead_id, args.texto, req, transcript, history);\n        else if (call.name === "listar_pendientes") result = await listarPendientes();
+        if (call.name === "buscar_conversaciones") result = await buscarConversaciones(args.query || "", req);
+        else if (call.name === "consultar_mensajes") result = await consultarMensajes(args.lead_id, req);
+        else if (call.name === "enviar_respuesta") result = await enviarRespuesta(args.lead_id, args.texto, req, transcript, history);
+        else if (call.name === "listar_pendientes") result = await listarPendientes();
         else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");
         else if (call.name === "actualizar_catalogo") result = await actualizarCatalogo(args.id, args.fields || {});
         else if (call.name === "buscar_registros") result = await buscarRegistros(args.table, args.query || "");
