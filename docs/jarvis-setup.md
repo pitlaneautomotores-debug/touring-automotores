@@ -1,0 +1,49 @@
+# Jarvis · primer prototipo
+
+## Alcance implementado
+
+- Módulo privado dentro de PITLANE Workspace, protegido por la sesión pitlane_admin.
+- Captura de audio desde el micrófono del navegador con getUserMedia() y MediaRecorder.
+- Transcripción en backend mediante OpenAI Audio Transcriptions.
+- Respuesta mediante OpenAI Responses API.
+- Herramienta de solo lectura listar_pendientes, conectada a la fuente de datos Notion Actividad activa · tablero.
+- Voz de salida mediante SpeechSynthesis del navegador, activada desde la interacción inicial del usuario.
+- No se guardan archivos de audio ni transcripciones en PITLANE.
+- No se implementan escrituras, envío de mensajes, automatizaciones ni acceso a Airtable.
+
+## Variables de entorno requeridas en Vercel Preview
+
+- OPENAI_API_KEY: clave de API de OpenAI, solo backend.
+- OPENAI_MODEL: opcional; por defecto gpt-4.1-mini.
+- OPENAI_TRANSCRIBE_MODEL: opcional; por defecto gpt-transcribe.
+- NOTION_API_KEY: secreto de la integración interna de Notion, solo backend.
+
+No pegar secretos en el repositorio, el frontend, Notion ni el chat.
+
+## Permisos de Notion
+
+La integración interna debe tener permiso de lectura de contenido y acceso compartido a la base Actividad activa · tablero. El data source utilizado por el endpoint es 439c772f-057f-817b-bc90-000bbbc7866d.
+
+La herramienta consulta:
+- Activa = true
+- Estado != Hecha
+
+Devuelve actividad, estado, prioridad, área, fecha objetivo, resultado esperado y URL de la página.
+
+## Límites de la primera versión
+
+- Una consulta de voz por turno; no hay historial conversacional persistente.
+- Grabación máxima de 30 segundos y 2,5 MB.
+- La síntesis de voz depende de las voces instaladas en Safari/iPadOS.
+- El iPad debe permanecer con el Workspace abierto, pantalla encendida, conexión a internet y permiso de micrófono concedido.
+- No se promete funcionamiento con pantalla bloqueada ni en segundo plano.
+
+## Verificación
+
+Después de configurar las variables en Preview:
+1. Ingresar al Workspace.
+2. Abrir Jarvis y confirmar que desaparece el aviso de configuración pendiente.
+3. Permitir acceso al micrófono.
+4. Preguntar por los pendientes activos.
+5. Verificar que el transcript coincide con lo dicho y que la respuesta refleja las filas reales de Notion.
+6. Confirmar que la respuesta se reproduce en voz alta.
