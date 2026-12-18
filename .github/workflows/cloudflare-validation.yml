@@ -1,0 +1,22 @@
+name: Cloudflare Worker validation
+
+on:
+  push:
+    branches:
+      - migration/cloudflare-workers
+  pull_request:
+    branches:
+      - migration/cloudflare-workers
+
+jobs:
+  build-and-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run build
+      - run: npx wrangler deploy --dry-run --outdir=.wrangler/deploy
