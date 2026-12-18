@@ -65,7 +65,7 @@ Para habilitarlo, el script debe agregarse como proyecto vinculado a la planilla
 ## Límites y migración pendiente
 
 - `api/data.js` ya apunta a Notion y no usa Airtable para lectura/escritura de registros.
-- Los endpoints de carga de fotografías y documentos (`api/vehicle-photo.js`, `api/vehicle-document.js`) todavía dependen de Airtable. No eliminar `AIRTABLE_PAT` hasta migrar esos adjuntos a un almacenamiento persistente compatible con Notion.
+- Las cargas de fotografías y documentos ahora usan el flujo File Uploads de Notion. Cada fotografía crea su propio registro de inspección para no sobrescribir archivos anteriores. El código del Workspace ya no referencia la API de Airtable; `AIRTABLE_PAT` quedó obsoleta en este proyecto.
 - Meta/Inbox continúa separado. Los canales necesitan pruebas reales de recepción y respuesta; Jarvis no envía mensajes.
 - Supabase no se retira sin auditar primero sus usos y almacenamiento.
 - No se modifica producción durante esta fase.
