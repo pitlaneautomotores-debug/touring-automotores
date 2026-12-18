@@ -222,7 +222,10 @@ function App() {
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"No se pudo adjuntar el documento.");
       await api("documents","PATCH",{"Estado":"Recibido","Fecha de recepción":new Date().toISOString().slice(0,10)},recordId);
-      if(label==="DOC-02") await api("vehicles","PATCH",{"Autorización de publicación":true},vehicle.id);
+      if(label==="DOC-02") {
+        await api("vehicles","PATCH",{"Autorización de publicación":true},vehicle.id);
+        setSelected(current=>current?({...current,fields:{...current.fields,"Autorización de publicación":true}}):current);
+      }
       await refresh();
       notify("Documento adjuntado. Estado actualizado a Recibido.");
     }catch(error){await refresh();notify(error.message||"No se pudo cargar el documento.");}
@@ -466,6 +469,7 @@ function StockVehiclePreview({vehicle,photo,onClose,onOpenFolder}) {
 function VehicleDrawer({vehicle,photo,photos=[],inspections=[],documents=[],followup=[],market=[],onClose,onEdit,onUpload,onRefresh,uploading,onSaveVehicle,onSaveDocument,onUploadDocument,onSaveInspection}) {
   const f=vehicle.fields||{};
   const [values,setValues]=useState(()=>({...f}));
+  useEffect(()=>{setValues(current=>({...current,"Autorización de publicación":Boolean(f["Autorización de publicación"])}));},[f["Autorización de publicación"]]);
   const [savingFields,setSavingFields]=useState(false);
   const [savingItem,setSavingItem]=useState("");
   const [notes,setNotes]=useState({});
