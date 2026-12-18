@@ -19,7 +19,7 @@ const MAP = {
   vehicles: {
     "Expediente": ["Vehículo", "title"],
     "Estado del proceso": ["Estado comercial", "status"],
-    "Código PL definitivo": ["Código comercial", "text"],
+    "Código PL definitivo": ["Código comercial", "text"],\n    "Honorarios Pitlane": ["Honorarios", "number"],
     "Fecha de apertura": ["Fecha de captación", "date"],
     "Responsable Pitlane": ["Responsable Pitlane", "text"],
     "Origen del contacto": ["Origen del contacto", "text"],
@@ -75,7 +75,7 @@ const MAP = {
   documents: {
     "Documento / consulta": ["Documento", "title"], "Tipo": ["Tipo de documento", "select"],
     "Estado": ["Estado", "status"], "Fecha de solicitud": ["Fecha de solicitud", "date"],
-    "Fecha de recepción": ["Fecha de recepción", "date"], "Vencimiento": ["Vencimiento", "date"],
+    "Fecha de recepción": ["Fecha de recepción", "date"], "Fecha del documento": ["Fecha del documento", "date"], "Vencimiento": ["Vencimiento", "date"],
     "Observaciones": ["Observaciones", "text"], "Vehículo": ["Vehículo", "relation"],
     "Cliente": ["Cliente", "relation"], "Archivo": ["Archivo", "files"]
   },
@@ -109,7 +109,7 @@ const MAP = {
     "Fecha de operación": ["Fecha de operación", "date"], "Precio final de venta": ["Precio final de venta", "number"],
     "Importe al propietario": ["Importe al propietario", "number"], "Honorarios Pitlane": ["Honorarios Pitlane", "number"],
     "Gastos asociados": ["Gastos asociados", "number"], "Modalidad de pago": ["Modalidad de pago", "text"],
-    "Estado del pago": ["Estado del pago", "select"], "Observaciones": ["Observaciones", "text"]
+    "Estado del pago": ["Estado del pago", "select"], "Documentación de cierre": ["Documentación de cierre", "files"], "Observaciones": ["Observaciones", "text"]
   },
   history: {
     "Evento": ["Evento", "title"], "Vehículo": ["Vehículo", "relation"],
@@ -161,7 +161,7 @@ function textValue(value) {
   return "";
 }
 function readValue(property, type) {
-  if (!property) return type === "relation" ? [] : "";
+  if (!property) return type === "relation" || type === "files" ? [] : "";
   switch (type) {
     case "title": return textValue(property.title);
     case "text": return textValue(property.rich_text);
@@ -174,7 +174,7 @@ function readValue(property, type) {
     case "url": return property.url || "";
     case "email": return property.email || "";
     case "phone_number": return property.phone_number || "";
-    case "files": return (property.files || []).map(file => ({ id: file.id, filename: file.name || "", url: file.file?.url || file.external?.url || "" }));
+    case "files": return (property.files || []).map(file => ({ id: file.id, filename: file.name || "", url: file.file?.url || file.external?.url || "" }));\n    case "auto_increment_id": return property.unique_id ? String(property.unique_id.prefix || "") + String(property.unique_id.number || "") : "";
     default: return "";
   }
 }
@@ -231,7 +231,7 @@ function toRecord(page, table, relationNames = {}) {
     fields["DNI / CUIT"] = owner?.dni || "";
     fields["Teléfono"] = owner?.telefono || "";
     fields.Email = owner?.email || "";
-    fields["Código PIT"] = readValue(properties["Código PIT"], "number");
+    fields["Código PIT"] = readValue(properties["Código PIT"], "auto_increment_id");
     fields["Autorización de publicación"] = readValue(properties["Autorización de publicación"], "checkbox");
     fields["Fotos"] = readValue(properties["Fotos"], "files");
   }
