@@ -207,6 +207,7 @@ function buildProperties(table, fields) {
     const spec = map[legacyName];
     if (!spec || !spec[0] || value === undefined) continue;
     const [name, type] = spec;
+    const normalizedValue = legacyName === "Honorarios Pitlane (%)" && Number(value) > 1 ? Number(value) / 100 : value;
     if (value === null || value === "") {
       if (type === "number") properties[name] = { number: null };
       else if (type === "date") properties[name] = { date: null };
