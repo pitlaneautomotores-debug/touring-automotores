@@ -22,7 +22,7 @@ La integración interna debe tener permisos de lectura y escritura de contenido 
 
 ## Variables de Vercel
 
-Proyecto `pitlane-panel`, Preview, rama `feat/pitlane-admin`:
+Proyecto `pitlane-panel`, entorno Preview (variables compartidas por las ramas de Preview):
 
 - `NOTION_API_KEY`: integración interna Notion con lectura/escritura en las bases de arriba.
 - `JARVIS_GEMINI_PROXY_URL`: endpoint del proxy autenticado de Gemini en el Preview aislado de `pitlane-bot`. Ya está configurado en el Preview de `pitlane-panel`.
@@ -79,3 +79,11 @@ Para habilitarlo, el script debe agregarse como proyecto vinculado a la planilla
 5. Configurar el puente Sheets y probar una modificación no crítica, comprobando el valor devuelto por `verified`.
 6. Probar las cargas de fotografías y documentos después de migrar sus endpoints.
 7. Probar los recorridos reales de Inbox por canal antes de considerarlos operativos.
+
+## Estado de la rama de rediseño · 18/12/2026
+
+- Rama de trabajo: `feat/pitlane-black-white-redesign`. La rama `feat/pitlane-admin` se conserva intacta como respaldo.
+- Las variables Preview existentes de sesión, acceso, SSO, proxy Gemini y Valumotor quedaron disponibles para todas las ramas Preview del proyecto. No se cambiaron sus valores ni se modificó Production.
+- `NOTION_API_KEY` todavía no está configurada en Vercel. Sin esa integración, la interfaz puede abrir, pero los módulos que leen o escriben datos en Notion devolverán un error de configuración.
+- `JARVIS_SHEETS_WRITE_URL` y `JARVIS_SHEETS_WRITE_SECRET` siguen pendientes. El puente Apps Script está en el repositorio, pero requiere desplegarse desde la planilla original. El webhook existente de Donna permanece intacto.
+- No habilitar publicación automática ni borrar datos durante la migración.
