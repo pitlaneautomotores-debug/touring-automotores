@@ -1,56 +1,81 @@
-# Jarvis · primer prototipo
+# PITLANE Workspace · integración operativa y Jarvis
 
-## Alcance implementado
+## Fuente de verdad
 
-- Módulo privado dentro de PITLANE Workspace, protegido por la sesión pitlane_admin.
-- Captura de audio desde el micrófono del navegador con getUserMedia() y MediaRecorder.
-- Transcripción en backend mediante Gemini API (`gemini-3.8-flash`) con audio enviado al backend.
-- Respuesta mediante Gemini API `generateContent` con function calling.
-- Herramienta de solo lectura listar_pendientes, conectada a la fuente de datos Notion Actividad activa · tablero.
-- Herramienta de solo lectura consultar_catalogo, conectada al CSV publicado de Google Sheets (pestaña gid=1001). No usa ni modifica SHEETS_WEBHOOK_URL.
-- Voz de salida mediante SpeechSynthesis del navegador, activada desde la interacción inicial del usuario.
-- No se guardan archivos de audio ni transcripciones en una base de datos de PITLANE. El texto de los dos últimos intercambios se conserva temporalmente en una cookie cifrada durante un máximo de 8 horas; Gemini procesa audio y texto mediante solicitudes puntuales; el contexto conversacional se conserva solo en cookie cifrada.
-- No se implementan escrituras, envío de mensajes, automatizaciones ni acceso a Airtable.
+El Workspace usa Notion como fuente operativa. El backend `api/data.js` consulta y escribe en estas bases:
 
-## Variables de entorno
+| Módulo web / Jarvis | Data source de Notion |
+| --- | --- |
+| Expedientes | `439c772f-057f-8108-a8b1-000bf262bcc3` |
+| Clientes | `439c772f-057f-81a0-aa74-000b7fab774e` |
+| Inspecciones | `43ac772f-057f-8174-a622-000b3c8cb011` |
+| Documentos | `439c772f-057f-81f6-b075-000b0e130ec7` |
+| Conversaciones y seguimiento | `439c772f-057f-8110-8362-000b8039b253` |
+| Interesados y ofertas | `43ac772f-057f-8141-8d6a-000b300d3254` |
+| Referencias de mercado | `43ac772f-057f-8186-8e09-000b5df792c7` |
+| Operaciones | `43ac772f-057f-81ff-ac16-000b38700d33` |
+| Historial | `43ac772f-057f-8175-a452-000b84872cbd` |
+| Ideas de contenido | `439c772f-057f-8179-a98b-000bf7646fae` |
+| Actividades | `439c772f-057f-817b-bc90-000bbbc7866d` |
 
-Crear una clave desde [Google AI Studio](https://aistudio.google.com/api-keys) y guardarla en Vercel como `GEMINI_API_KEY` para Preview de `feat/pitlane-admin`. No habilitar Cloud Billing para esta primera prueba; la disponibilidad de cuota gratuita depende del proyecto y de la cuenta. requeridas en Vercel Preview
+La integración interna debe tener permisos de lectura y escritura de contenido y acceso compartido a cada una de esas bases. El backend utiliza la variable sensible `NOTION_API_KEY`. No reutilizar la clave de Jarvis de solo lectura ni la conexión de ChatGPT.
 
-- GEMINI_API_KEY: clave de Google AI Studio, solo backend.
-- GEMINI_MODEL: opcional; por defecto `gemini-3.8-flash`.
-- JARVIS_NOTION_API_KEY: secreto de la integración interna de Notion, solo backend.
+## Variables de Vercel
+
+Proyecto `pitlane-panel`, Preview, rama `feat/workspace-notion-jarvis-ops`:
+
+- `NOTION_API_KEY`: integración interna Notion con lectura/escritura en las bases de arriba.
+- `GEMINI_API_KEY`: clave de Google AI Studio para transcripción, razonamiento y function calling.
+- `GEMINI_MODEL`: opcional; modelo Gemini compatible con audio y function calling.
+- `JARVIS_SHEETS_WRITE_URL`: URL del nuevo puente Apps Script para escritura de catálogo.
+- `JARVIS_SHEETS_WRITE_SECRET`: secreto aleatorio compartido con Apps Script.
 
 No pegar secretos en el repositorio, el frontend, Notion ni el chat.
 
-## Permisos de Notion
+## Jarvis
 
-Crear una integración interna exclusiva para Jarvis, con permiso de lectura de contenido. Compartir únicamente la base Actividad activa · tablero con esa integración. No reutilizar la integración de escritura del Workspace general ni compartir otras bases con Jarvis. El data source utilizado por el endpoint es 439c772f-057f-817b-bc90-000bbbc7866d.
+Jarvis puede consultar, crear y actualizar registros de Notion en los módulos listados. Para modificar un registro debe buscarlo primero y usar el ID exacto. No hay herramienta de borrado. No publica vehículos ni envía mensajes externos. La asignación de código comercial queda condicionada a la aprobación de captación.
 
-La herramienta consulta:
-- Activa = true
-- Estado = Por hacer o En curso
+Herramientas disponibles:
+- `listar_pendientes`
+- `consultar_catalogo`
+- `buscar_registros`
+- `crear_registro`
+- `actualizar_registro`
+- `actualizar_catalogo` (solo cuando el puente Sheets está configurado y responde correctamente)
 
-Devuelve actividad, estado, prioridad, área, fecha objetivo, resultado esperado y URL de la página.
+La grabación del iPad requiere HTTPS, permiso de micrófono, pantalla encendida y la interfaz abierta. El audio no se conserva; el contexto textual se guarda cifrado en cookie por un máximo de 8 horas.
 
-## Catálogo de Google Sheets
+## Google Sheets · lectura y escritura
 
-La herramienta consultar_catalogo lee el CSV público que ya utiliza Donna. El código de origen de pitlane-bot confirma la pestaña gid=1001 y el mapeo posicional: ID (0), marca (1), modelo (2), versión (3), año (4), kilómetros (5), precio (6), moneda (7), caja (8) y descripción (10). Solo devuelve filas con ID, marca, modelo y precio válido. La búsqueda es de solo lectura y no llama al webhook SHEETS_WEBHOOK_URL.
+La lectura actual utiliza el CSV publicado de la pestaña `gid=1001`, que no permite escritura. El webhook `SHEETS_WEBHOOK_URL` que usa Donna se mantiene intacto y no se reutiliza para acciones de catálogo.
 
-## Límites de la primera versión
+Se agregó `scripts/jarvis-sheets-bridge.gs`, un puente independiente que:
+- trabaja sobre la planilla a la que está vinculado el Apps Script;
+- localiza la pestaña por `gid=1001`;
+- localiza el vehículo por ID único de la primera columna;
+- permite editar marca, modelo, versión, año, kilómetros, precio, moneda, caja y descripción;
+- verifica la fila y devuelve los valores escritos;
+- usa un secreto compartido y bloqueo para evitar escrituras concurrentes.
 
-- El backend conserva hasta dos intercambios recientes en una cookie HttpOnly cifrada, vinculada a la sesión y con vencimiento de 8 horas. El historial no se envía desde el cliente ni se guarda en una base de datos.
-- Grabación máxima de 30 segundos y 2,5 MB.
-- La síntesis de voz depende de las voces instaladas en Safari/iPadOS.
-- El iPad debe permanecer con el Workspace abierto, pantalla encendida, conexión a internet y permiso de micrófono concedido.
-- No se promete funcionamiento con pantalla bloqueada ni en segundo plano.
+Para habilitarlo, el script debe agregarse como proyecto vinculado a la planilla original, guardar `PITLANE_JARVIS_SHARED_SECRET` en Script Properties y desplegarse como Web App ejecutada como el propietario. La URL de ese despliegue y el mismo secreto se guardan en las dos variables de Vercel indicadas arriba. El webhook de Donna no debe modificarse.
+
+**Estado:** el código del puente y el cliente backend están preparados; no se puede considerar escritura activa hasta que exista una URL desplegada y el secreto correspondiente. La cuenta Google y Apps Script no están conectados a las herramientas disponibles en esta sesión.
+
+## Límites y migración pendiente
+
+- `api/data.js` ya apunta a Notion y no usa Airtable para lectura/escritura de registros.
+- Los endpoints de carga de fotografías y documentos (`api/vehicle-photo.js`, `api/vehicle-document.js`) todavía dependen de Airtable. No eliminar `AIRTABLE_PAT` hasta migrar esos adjuntos a un almacenamiento persistente compatible con Notion.
+- Meta/Inbox continúa separado. Los canales necesitan pruebas reales de recepción y respuesta; Jarvis no envía mensajes.
+- Supabase no se retira sin auditar primero sus usos y almacenamiento.
+- No se modifica producción durante esta fase.
 
 ## Verificación
 
-Después de configurar las variables en Preview:
-1. Ingresar al Workspace.
-2. Abrir Jarvis y confirmar que desaparece el aviso de configuración pendiente.
-3. Permitir acceso al micrófono.
-4. Preguntar por los pendientes activos.
-5. Verificar que el transcript coincide con lo dicho y que la respuesta refleja las filas reales de Notion.
-6. Preguntar por un modelo del catálogo y verificar que la respuesta coincide con Google Sheets.
-7. Confirmar que la respuesta se reproduce en voz alta.
+1. Confirmar que `GET /api/jarvis` devuelve `configured: true`.
+2. Probar que el Workspace carga expedientes, clientes, documentos, inspecciones, interesados, referencias, operaciones, historial y seguimiento desde Notion.
+3. Crear y editar un registro de prueba en una base de ensayo y verificar el cambio desde Notion.
+4. En Jarvis, consultar pendientes, buscar un expediente, crear un registro y actualizar un campo; verificar cada escritura.
+5. Configurar el puente Sheets y probar una modificación no crítica, comprobando el valor devuelto por `verified`.
+6. Probar las cargas de fotografías y documentos después de migrar sus endpoints.
+7. Probar los recorridos reales de Inbox por canal antes de considerarlos operativos.
