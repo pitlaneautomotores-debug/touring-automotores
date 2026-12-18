@@ -4,19 +4,20 @@
 
 - Módulo privado dentro de PITLANE Workspace, protegido por la sesión pitlane_admin.
 - Captura de audio desde el micrófono del navegador con getUserMedia() y MediaRecorder.
-- Transcripción en backend mediante OpenAI Audio Transcriptions.
-- Respuesta mediante OpenAI Responses API.
+- Transcripción en backend mediante Gemini API (`gemini-3.8-flash`) con audio enviado al backend.
+- Respuesta mediante Gemini API `generateContent` con function calling.
 - Herramienta de solo lectura listar_pendientes, conectada a la fuente de datos Notion Actividad activa · tablero.
 - Herramienta de solo lectura consultar_catalogo, conectada al CSV publicado de Google Sheets (pestaña gid=1001). No usa ni modifica SHEETS_WEBHOOK_URL.
 - Voz de salida mediante SpeechSynthesis del navegador, activada desde la interacción inicial del usuario.
-- No se guardan archivos de audio ni transcripciones en una base de datos de PITLANE. El texto de los dos últimos intercambios se conserva temporalmente en una cookie cifrada durante un máximo de 8 horas; OpenAI Responses se invoca con store=false.
+- No se guardan archivos de audio ni transcripciones en una base de datos de PITLANE. El texto de los dos últimos intercambios se conserva temporalmente en una cookie cifrada durante un máximo de 8 horas; Gemini procesa audio y texto mediante solicitudes puntuales; el contexto conversacional se conserva solo en cookie cifrada.
 - No se implementan escrituras, envío de mensajes, automatizaciones ni acceso a Airtable.
 
-## Variables de entorno requeridas en Vercel Preview
+## Variables de entorno
 
-- OPENAI_API_KEY: clave de API de OpenAI, solo backend.
-- OPENAI_MODEL: opcional; por defecto gpt-4.1-mini.
-- OPENAI_TRANSCRIBE_MODEL: opcional; por defecto gpt-transcribe.
+Crear una clave desde [Google AI Studio](https://aistudio.google.com/api-keys) y guardarla en Vercel como `GEMINI_API_KEY` para Preview de `feat/pitlane-admin`. No habilitar Cloud Billing para esta primera prueba; la disponibilidad de cuota gratuita depende del proyecto y de la cuenta. requeridas en Vercel Preview
+
+- GEMINI_API_KEY: clave de Google AI Studio, solo backend.
+- GEMINI_MODEL: opcional; por defecto `gemini-3.8-flash`.
 - JARVIS_NOTION_API_KEY: secreto de la integración interna de Notion, solo backend.
 
 No pegar secretos en el repositorio, el frontend, Notion ni el chat.
