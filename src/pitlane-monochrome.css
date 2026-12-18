@@ -1,0 +1,65 @@
+/* PITLANE — monochrome interaction layer */
+:root{--pl-mono-black:#080808;--pl-mono-white:#fff;--pl-mono-ink:#111;--pl-mono-paper:#f7f7f7}
+.workspace[data-theme="dark"]{--pl-bg:#080808;--pl-glass:rgba(20,20,20,.82);--pl-glass-strong:rgba(27,27,27,.96);--pl-card:rgba(255,255,255,.045);--pl-line:rgba(255,255,255,.13);--pl-text:#f7f7f7;--pl-muted:#a2a2a2;--pl-subtle:#737373;--pl-blue:#e5e5e5;--pl-blue-strong:#fff;--pl-shadow:0 24px 80px rgba(0,0,0,.42);color-scheme:dark}
+.workspace[data-theme="light"]{--pl-bg:#fff;--pl-glass:rgba(255,255,255,.86);--pl-glass-strong:rgba(250,250,250,.98);--pl-card:rgba(0,0,0,.025);--pl-line:rgba(0,0,0,.13);--pl-text:#111;--pl-muted:#666;--pl-subtle:#888;--pl-blue:#222;--pl-blue-strong:#000;--pl-shadow:0 24px 80px rgba(0,0,0,.09);color-scheme:light}
+.workspace,.workspace *{scrollbar-color:rgba(128,128,128,.45) transparent}
+.workspace{background:var(--pl-bg)!important;color:var(--pl-text)!important;transition:background-color .35s ease,color .35s ease}
+.workspace[data-theme="dark"] .sidebar{background:#0c0c0c!important;border-color:#252525!important}
+.workspace[data-theme="light"] .sidebar{background:#fafafa!important;border-color:#dedede!important}
+.workspace[data-theme="dark"] .topbar{background:rgba(8,8,8,.82)!important;border-color:#242424!important}
+.workspace[data-theme="light"] .topbar{background:rgba(255,255,255,.88)!important;border-color:#e5e5e5!important}
+.workspace[data-theme="dark"] .workspace-badge,.workspace[data-theme="dark"] .system-state,.workspace[data-theme="dark"] .stat-card,.workspace[data-theme="dark"] .module-link,.workspace[data-theme="dark"] .bottom-panel,.workspace[data-theme="dark"] .table-panel,.workspace[data-theme="dark"] .capture-card,.workspace[data-theme="dark"] .stock-card,.workspace[data-theme="dark"] .aside-card,.workspace[data-theme="dark"] .dossier-section,.workspace[data-theme="dark"] .data-modal{background:#111!important;border-color:#292929!important}
+.workspace[data-theme="light"] .workspace-badge,.workspace[data-theme="light"] .system-state,.workspace[data-theme="light"] .stat-card,.workspace[data-theme="light"] .module-link,.workspace[data-theme="light"] .bottom-panel,.workspace[data-theme="light"] .table-panel,.workspace[data-theme="light"] .capture-card,.workspace[data-theme="light"] .stock-card,.workspace[data-theme="light"] .aside-card,.workspace[data-theme="light"] .dossier-section,.workspace[data-theme="light"] .data-modal{background:#fff!important;border-color:#e2e2e2!important;box-shadow:0 12px 34px rgba(0,0,0,.045)!important}
+.workspace[data-theme="dark"] .home-hero{background:linear-gradient(115deg,#171717,#090909 72%)!important;border-color:#303030!important}
+.workspace[data-theme="light"] .home-hero{background:linear-gradient(115deg,#fff,#ededed 72%)!important;border-color:#dedede!important;box-shadow:0 18px 50px rgba(0,0,0,.07)!important}
+.workspace .eyebrow,.workspace .hero-tag,.workspace .location-label{color:var(--pl-muted)!important}
+.workspace .module-icon,.workspace .workspace-avatar,.workspace .brand-mark{background:#e9e9e9!important;color:#090909!important;box-shadow:none!important}
+.workspace[data-theme="dark"] .module-icon,.workspace[data-theme="dark"] .workspace-avatar{background:#292929!important;color:#fff!important}
+.workspace[data-theme="light"] .brand-name,.workspace[data-theme="light"] .breadcrumb,.workspace[data-theme="light"] .nav-button,.workspace[data-theme="light"] .workspace-badge b,.workspace[data-theme="light"] .profile-chip b,.workspace[data-theme="light"] .page-header h1,.workspace[data-theme="light"] .inbox-header h1,.workspace[data-theme="light"] .hero-copy h1,.workspace[data-theme="light"] .stat-card strong,.workspace[data-theme="light"] .module-link b,.workspace[data-theme="light"] .section-title h2,.workspace[data-theme="light"] .panel-heading h3,.workspace[data-theme="light"] .source-panel h3,.workspace[data-theme="light"] .capture-card-head h2,.workspace[data-theme="light"] .dossier-section-head h2,.workspace[data-theme="light"] .dossier-hero h1{color:#111!important}
+.workspace[data-theme="dark"] .brand-name,.workspace[data-theme="dark"] .breadcrumb,.workspace[data-theme="dark"] .nav-button,.workspace[data-theme="dark"] .workspace-badge b,.workspace[data-theme="dark"] .profile-chip b,.workspace[data-theme="dark"] .page-header h1,.workspace[data-theme="dark"] .inbox-header h1,.workspace[data-theme="dark"] .hero-copy h1,.workspace[data-theme="dark"] .stat-card strong,.workspace[data-theme="dark"] .module-link b,.workspace[data-theme="dark"] .section-title h2,.workspace[data-theme="dark"] .panel-heading h3,.workspace[data-theme="dark"] .source-panel h3,.workspace[data-theme="dark"] .capture-card-head h2,.workspace[data-theme="dark"] .dossier-section-head h2,.workspace[data-theme="dark"] .dossier-hero h1{color:#f7f7f7!important}
+.workspace .hero-copy h1 em{color:var(--pl-muted)!important}
+.workspace .button.primary{background:#f3f3f3!important;border-color:#f3f3f3!important;color:#080808!important;box-shadow:none!important}
+.workspace .button.primary:hover{background:#fff!important;border-color:#fff!important}
+.workspace[data-theme="light"] .button.primary{background:#111!important;border-color:#111!important;color:#fff!important}
+.workspace[data-theme="light"] .button.primary:hover{background:#333!important}
+.workspace .button,.workspace .nav-button,.workspace .icon-action,.workspace .module-link,.workspace .stat-card,.workspace .table-panel,.workspace .capture-card,.workspace .dossier-section,.workspace .tabs-row button,.workspace .stepper button,.workspace .global-search{transition:background-color .28s ease,border-color .28s ease,color .28s ease,transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease!important}
+.workspace .button:hover,.workspace .module-link:hover,.workspace .stat-card:hover{transform:translateY(-2px)}
+.workspace .button:active,.workspace .nav-button:active{transform:scale(.98)}
+.workspace .nav-button.active{background:rgba(127,127,127,.16)!important;color:var(--pl-text)!important;box-shadow:inset 2px 0 var(--pl-text)!important}
+.workspace .nav-button.active svg,.workspace .nav-button svg{color:inherit!important}
+.workspace .pill,.workspace .dossier-auto-status,.workspace .dossier-count{background:rgba(128,128,128,.1)!important;border-color:var(--pl-line)!important;color:var(--pl-text)!important}
+.workspace .pill i,.workspace .dossier-auto-status i,.workspace .nav-dot,.workspace .state-light{background:currentColor!important;box-shadow:none!important}
+.workspace .pill.green,.workspace .pill.amber,.workspace .pill.red,.workspace .dossier-auto-status.is-received,.workspace .dossier-auto-status.is-pending{background:rgba(128,128,128,.1)!important;border-color:var(--pl-line)!important;color:var(--pl-text)!important}
+.workspace .system-state,.workspace .agenda-alert,.workspace .data-warning,.workspace .decision-note{background:rgba(128,128,128,.08)!important;border-color:var(--pl-line)!important;color:var(--pl-text)!important}
+.workspace .hero-visual,.workspace .vehicle-art{filter:grayscale(1)}
+.workspace .form-field input,.workspace .form-field select,.workspace .form-field textarea,.workspace .search-box,.workspace .filter-select,.workspace .dossier-check-row select,.workspace .dossier-note-input,.workspace .global-search{background:var(--pl-glass-strong)!important;border-color:var(--pl-line)!important;color:var(--pl-text)!important}
+.workspace[data-theme="light"] .form-field input,.workspace[data-theme="light"] .form-field select,.workspace[data-theme="light"] .form-field textarea,.workspace[data-theme="light"] .search-box,.workspace[data-theme="light"] .filter-select,.workspace[data-theme="light"] .dossier-check-row select,.workspace[data-theme="light"] .dossier-note-input,.workspace[data-theme="light"] .global-search{background:#fff!important;color:#111!important}
+.workspace .form-field>span,.workspace .capture-card-head p,.workspace .page-header p,.workspace .hero-copy p,.workspace .dossier-section-head p,.workspace .dossier-empty{color:var(--pl-muted)!important}
+.workspace :focus-visible{outline:2px solid currentColor!important;outline-offset:3px!important}
+.workspace .page{animation:pl-page-enter .52s cubic-bezier(.2,.75,.25,1) both}
+.workspace .page-header{animation:pl-rise .55s .04s both}
+.workspace .stat-card,.workspace .module-link,.workspace .capture-card,.workspace .table-panel,.workspace .aside-card{animation:pl-rise .55s both}
+.workspace .stats-row>*:nth-child(2),.workspace .home-modules>*:nth-child(2){animation-delay:.06s}
+.workspace .stats-row>*:nth-child(3),.workspace .home-modules>*:nth-child(3){animation-delay:.12s}
+.workspace .stats-row>*:nth-child(4),.workspace .home-modules>*:nth-child(4){animation-delay:.18s}
+.workspace .stepper button span{transition:transform .25s ease,background .25s ease,border-color .25s ease}
+.workspace .stepper button.current span{transform:scale(1.08)}
+.workspace .stepper button.done span{background:#777!important;border-color:#777!important;color:#fff!important}
+.workspace .capture-card{transition:opacity .25s ease,transform .25s ease}
+.workspace .table-panel tr{transition:background .18s ease}
+.workspace .table-panel tbody tr:hover{background:rgba(128,128,128,.08)}
+.workspace .dossier-photo img{transition:transform .5s cubic-bezier(.2,.8,.2,1),filter .5s ease}
+.workspace .dossier-photo:hover img{transform:scale(1.045);filter:contrast(1.04)}
+.workspace .mobile-dock{background:rgba(18,18,18,.94)!important;border-color:#3a3a3a!important}
+.workspace[data-theme="light"] .mobile-dock{background:rgba(255,255,255,.96)!important;border-color:#ddd!important}
+.workspace .mobile-dock button{color:var(--pl-muted)!important}
+.workspace .mobile-dock button.active{background:rgba(128,128,128,.16)!important;color:var(--pl-text)!important}
+.workspace .toast{background:var(--pl-glass-strong)!important;color:var(--pl-text)!important;border:1px solid var(--pl-line)!important}
+.workspace .dossier-page{background:var(--pl-bg)!important;color:var(--pl-text)!important}
+.workspace .dossier-hero{background:linear-gradient(115deg,#191919,#090909)!important}
+.workspace[data-theme="light"] .dossier-hero{background:linear-gradient(115deg,#fff,#ededed)!important}
+.workspace .dossier-topbar{background:var(--pl-glass)!important}
+.workspace .dossier-section,.workspace .dossier-section *{border-color:var(--pl-line)}
+@keyframes pl-page-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pl-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.workspace *, .workspace *::before,.workspace *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
