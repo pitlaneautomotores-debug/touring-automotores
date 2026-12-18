@@ -154,6 +154,27 @@ async function consultarCatalogo(query) {
     : vehicles;
   return { fuente: "Google Sheets · catálogo publicado (solo lectura)", total: matches.length, vehiculos: matches.slice(0, 20) };
 }
+async function actualizarCatalogo(id, fields) {
+  const url = String(process.env.JARVIS_SHEETS_WRITE_URL || "").trim();
+  const secret = String(process.env.JARVIS_SHEETS_WRITE_SECRET || "").trim();
+  if (!url || !secret) return { error: "La escritura de Google Sheets todavía no está habilitada. Falta configurar el puente de escritura independiente; el webhook de Donna permanece intacto." };
+  if (!id) return { error: "Necesito el ID exacto del vehículo del catálogo. Primero buscá el vehículo." };
+  const allowed = ["marca","modelo","version","anio","kilometros","precio","moneda","caja","descripcion"];
+  const safeFields = {};
+  for (const [key,value] of Object.entries(fields || {})) {
+    if (allowed.includes(key) && value !== undefined && value !== null) safeFields[key] = value;
+  }
+  if (!Object.keys(safeFields).length) return { error: "No hay campos editables válidos para la planilla." };
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret, action: "update_vehicle", id: String(id), fields: safeFields }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.ok) return { error: body.error || "Google Sheets no confirmó la actualización." };
+  return { actualizado: true, id: String(id), campos: Object.keys(safeFields), verificacion: body.updated || null };
+}
 function geminiModel() {
   return process.env.GEMINI_MODEL || "gemini-3.8-flash";
 }
@@ -289,7 +310,12 @@ async function respond(transcript, history) {
         parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Marca, modelo, versión o identificador. Vacío para todo." } }, required: ["query"] }
       },
       {
-        name: "buscar_registros",
+{
+        name: "actualizar_catalogo",
+        description: "Actualiza un vehículo existente directamente en la planilla Google Sheets. Primero consultá el catálogo para obtener el ID exacto. Solo usala si el usuario pidió expresamente el cambio. Campos: marca, modelo, version, anio, kilometros, precio, moneda, caja, descripcion.",
+        parameters: { type: "OBJECT", properties: { id: { type: "STRING" }, fields: { type: "OBJECT" } }, required: ["id","fields"] }
+      },
+              name: "buscar_registros",
         description: "Busca registros en cualquier módulo del Workspace Notion. Siempre buscá antes de editar. Tablas: vehicles, clients, inspections, documents, followup, leads, market, operations, history, ideas, tasks.",
         parameters: { type: "OBJECT", properties: { table: { type: "STRING", enum: WORKSPACE_TABLES }, query: { type: "STRING", description: "Nombre, patente, teléfono, modelo o términos de búsqueda." } }, required: ["table","query"] }
       },
@@ -313,7 +339,7 @@ async function respond(transcript, history) {
     "Cuando el usuario pida explícitamente crear o modificar un dato, ejecutá la acción en Notion. Para modificar, buscá primero el registro exacto y usá su ID real. Después confirmá qué cambió.",
     "Si la identidad del registro es ambigua, preguntá cuál es antes de modificarlo. Si falta un valor obligatorio, preguntá solo por ese dato.",
     "No elimines registros, no envíes mensajes externos, no publiques vehículos, no apruebes captaciones ni cambies a Aprobado para publicar sin autorización expresa inequívoca.",
-    "La planilla Google Sheets se consulta desde el catálogo publicado, que por ahora es de solo lectura. No afirmes que modificaste Sheets.",
+    "Google Sheets se consulta desde el catálogo publicado. Solo ejecutá actualizar_catalogo si el puente de escritura responde correctamente; nunca afirmes un cambio si no hay confirmación del puente.",
     "No digas que una acción se completó si la herramienta devolvió un error o no se ejecutó."
   ].join("\n");
   const contents = history.map(item => ({ role: item.role === "assistant" ? "model" : "user", parts: [{ text: item.content }] }));
@@ -331,7 +357,7 @@ async function respond(transcript, history) {
       let result;
       try {
         if (call.name === "listar_pendientes") result = await listarPendientes();
-        else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");
+        else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");\n        else if (call.name === "actualizar_catalogo") result = await actualizarCatalogo(args.id, args.fields || {});
         else if (call.name === "buscar_registros") result = await buscarRegistros(args.table, args.query || "");
         else if (call.name === "crear_registro") result = await crearRegistro(args.table, args.fields || {});
         else if (call.name === "actualizar_registro") result = await actualizarRegistro(args.table, args.recordId, args.fields || {});
