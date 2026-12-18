@@ -222,6 +222,7 @@ function App() {
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"No se pudo adjuntar el documento.");
       await api("documents","PATCH",{"Estado":"Recibido","Fecha de recepción":new Date().toISOString().slice(0,10)},recordId);
+      if(label==="DOC-02") await api("vehicles","PATCH",{"Autorización de publicación":true},vehicle.id);
       await refresh();
       notify("Documento adjuntado. Estado actualizado a Recibido.");
     }catch(error){await refresh();notify(error.message||"No se pudo cargar el documento.");}
