@@ -33,6 +33,8 @@ const MAP = {
     "Marca": ["Marca", "text"],
     "Modelo": ["Modelo", "text"],
     "Versión": ["Versión", "text"],
+    "Tipo": ["Tipo", "select"],
+    "Ficha pública": ["Ficha pública", "url"],
     "Año": ["Año", "number"],
     "Fecha de patentamiento": ["Fecha de patentamiento", "date"],
     "Patente": ["Dominio", "text"],
@@ -84,7 +86,7 @@ const MAP = {
     "Actividad": ["Conversación", "title"], "Fecha y hora": ["Último mensaje", "date"],
     "Tipo": ["Tipo", "select"], "Canal": ["Canal", "select"],
     "Resultado / detalle": ["Resumen", "text"], "Próxima acción": ["Acción siguiente", "text"],
-    "Acción siguiente": ["Acción siguiente", "text"], "Fecha límite": ["Fecha límite", "date"],
+    "Fecha próxima acción": ["Próxima acción", "date"], "Acción siguiente": ["Acción siguiente", "text"], "Fecha límite": ["Fecha límite", "date"],
     "Estado de tarea": ["Estado", "status"], "Responsable": ["Responsable", "text"],
     "Vehículo": ["Vehículo", "relation"], "Cliente": ["Cliente", "relation"],
     "ID externo": ["ID externo", "text"], "Respuesta pendiente": ["Respuesta pendiente", "text"]
