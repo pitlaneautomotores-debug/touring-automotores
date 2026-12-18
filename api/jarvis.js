@@ -58,55 +58,6 @@ function readText(item) {
   if (Array.isArray(item)) return item.map(x => x.plain_text || x.text?.content || "").join("");
   return item.plain_text || item.name || "";
 }
-function getTask(page) {
-  const p = page.properties || {};
-  return {
-    actividad: readText(p.Actividad?.title),
-    estado: p.Estado?.status?.name || "",
-    prioridad: p.Prioridad?.select?.name || "",
-    area: p["Área"]?.select?.name || "",
-    fecha: p["Fecha objetivo"]?.date?.start || "",
-    resultado: readText(p["Resultado esperado"]?.rich_text),
-    url: page.url || ""
-  };
-}
-async function listarPendientes() {
-  const token = String(process.env.JARVIS_NOTION_API_KEY || "").trim();
-  if (!token) return { error: "La integración de Notion todavía no está configurada en el backend." };
-  const response = await fetch("https://api.notion.com/v1/data_sources/" + NOTION_DATA_SOURCE_ID + "/query", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + token,
-      "Notion-Version": "2025-09-03",
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      page_size: 100,
-      filter: {
-        and: [
-          { property: "Activa", checkbox: { equals: true } },
-          { or: [
-          { property: "Estado", status: { equals: "Por hacer" } },
-          { property: "Estado", status: { equals: "En curso" } }
-        ] }
-        ]
-      }
-    })
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(body.message || body.error || "No se pudo consultar Notion.");
-    error.status = response.status;
-    throw error;
-  }
-  const priority = { Alta: 0, Media: 1, Baja: 2 };
-  const tasks = (body.results || []).map(getTask).filter(t => t.actividad);
-  tasks.sort((a, b) =>
-    (priority[a.prioridad] ?? 3) - (priority[b.prioridad] ?? 3) ||
-    (a.fecha || "9999").localeCompare(b.fecha || "9999")
-  );
-  return { total: tasks.length, tareas: tasks.slice(0, 30) };
-}
 function parseCSV(text) {
   const rows = [];
   let row = [], cell = "", quoted = false;
@@ -357,7 +308,8 @@ async function respond(transcript, history) {
       let result;
       try {
         if (call.name === "listar_pendientes") result = await listarPendientes();
-        else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");\n        else if (call.name === "actualizar_catalogo") result = await actualizarCatalogo(args.id, args.fields || {});
+        else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");
+        else if (call.name === "actualizar_catalogo") result = await actualizarCatalogo(args.id, args.fields || {});
         else if (call.name === "buscar_registros") result = await buscarRegistros(args.table, args.query || "");
         else if (call.name === "crear_registro") result = await crearRegistro(args.table, args.fields || {});
         else if (call.name === "actualizar_registro") result = await actualizarRegistro(args.table, args.recordId, args.fields || {});
@@ -381,10 +333,12 @@ module.exports = async function (req, res) {
     const missing = [];
     if (!process.env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
     if (!process.env.NOTION_API_KEY) missing.push("NOTION_API_KEY");
-    return json(res, 200, { configured: missing.length === 0, missing });
+    const sheetsWritable = Boolean(process.env.JARVIS_SHEETS_WRITE_URL && process.env.JARVIS_SHEETS_WRITE_SECRET);
+    return json(res, 200, { configured: missing.length === 0, missing, capabilities: { notion: "read-write", googleSheets: sheetsWritable ? "read-write" : "read-only" } });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
   if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });
+  if (!process.env.NOTION_API_KEY) return json(res, 503, { error: "Falta configurar NOTION_API_KEY con permisos de lectura y escritura para el Workspace." });
   if (!process.env.NOTION_API_KEY) return json(res, 503, { error: "Falta configurar NOTION_API_KEY con permisos de lectura y escritura para el Workspace." });
   try {
     const body = req.body && typeof req.body === "object" ? req.body : {};
