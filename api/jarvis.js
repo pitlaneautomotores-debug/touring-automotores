@@ -2,7 +2,7 @@ const { validSession, json } = require("./_lib/auth");
 const crypto = require("node:crypto");
 
 const NOTION_DATA_SOURCE_ID = "439c772f-057f-817b-bc90-000bbbc7866d";
-const OPENAI_URL = "https://api.openai.com/v1";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
 const CATALOGO_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTA2DICZm2m_rzEcA_MMLwqdCLcuQxa8imn-0lPKo_I2F6VWUoxLPT9wdqa-T51EE2-AErDNRnyBBIh/pub?gid=1001&single=true&output=csv";
 const MAX_AUDIO_BYTES = 2.5 * 1024 * 1024;
 const HISTORY_COOKIE = "jarvis_context";
@@ -154,21 +154,35 @@ async function consultarCatalogo(query) {
     : vehicles;
   return { fuente: "Google Sheets · catálogo publicado (solo lectura)", total: matches.length, vehiculos: matches.slice(0, 20) };
 }
-function outputText(response) {
-  if (typeof response.output_text === "string") return response.output_text.trim();
-  return (response.output || []).filter(x => x.type === "message")
-    .flatMap(x => x.content || []).filter(x => x.type === "output_text")
-    .map(x => x.text || "").join("\n").trim();
+function geminiModel() {
+  return process.env.GEMINI_MODEL || "gemini-3.8-flash";
 }
-async function openAI(path, options) {
-  const response = await fetch(OPENAI_URL + path, options);
+async function geminiGenerate(contents, options = {}) {
+  const key = String(process.env.GEMINI_API_KEY || "").trim();
+  if (!key) throw new Error("Falta configurar GEMINI_API_KEY en Vercel.");
+  const response = await fetch(GEMINI_URL + encodeURIComponent(geminiModel()) + ":generateContent", {
+    method: "POST",
+    headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents,
+      ...(options.systemInstruction ? { systemInstruction: { parts: [{ text: options.systemInstruction }] } } : {}),
+      ...(options.tools ? { tools: options.tools } : {}),
+      generationConfig: { temperature: 0.25, maxOutputTokens: 500 }
+    })
+  });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(body.error?.message || "OpenAI no pudo procesar la solicitud.");
+    const error = new Error(body.error?.message || "Gemini no pudo procesar la solicitud.");
     error.status = response.status;
     throw error;
   }
   return body;
+}
+function candidateContent(response) {
+  return response.candidates?.[0]?.content || { role: "model", parts: [] };
+}
+function candidateText(response) {
+  return (candidateContent(response).parts || []).filter(part => typeof part.text === "string").map(part => part.text).join("\n").trim();
 }
 async function transcribe(audioBase64, mimeType) {
   const buffer = Buffer.from(audioBase64, "base64");
@@ -178,51 +192,42 @@ async function transcribe(audioBase64, mimeType) {
     throw error;
   }
   const safeMime = String(mimeType || "").split(";")[0].toLowerCase();
-  const extension = safeMime === "audio/mp4" || safeMime === "audio/m4a" ? "m4a"
-    : safeMime === "audio/webm" ? "webm"
-    : safeMime === "audio/wav" || safeMime === "audio/x-wav" ? "wav"
-    : safeMime === "audio/mpeg" ? "mp3" : "";
-  if (!extension) {
-    const error = new Error("Formato de audio no compatible con la transcripción.");
+  const supported = ["audio/mp4", "audio/m4a", "audio/webm", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/ogg", "audio/aac", "audio/flac"];
+  if (!supported.includes(safeMime)) {
+    const error = new Error("Formato de audio no compatible con Gemini.");
     error.status = 415;
     throw error;
   }
-  const form = new FormData();
-  form.append("file", new Blob([buffer], { type: safeMime }), "jarvis-audio." + extension);
-  form.append("model", process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-transcribe");
-  form.append("languages[]", "es");
-  form.append("prompt", "Conversación en español rioplatense sobre PITLANE, Jarvis, vehículos, tareas y operaciones. Nombres propios frecuentes: Yerba Buena, Tucumán, Ford Ranger.");
-  for (const keyword of ["PITLANE", "Jarvis", "Yerba Buena", "Tucumán", "Ford Ranger"]) form.append("keywords[]", keyword);
-  const result = await openAI("/audio/transcriptions", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY },
-    body: form
-  });
-  return String(result.text || "").trim();
+  const result = await geminiGenerate([{
+    role: "user",
+    parts: [
+      { text: "Transcribí exactamente el audio en español. Devolvé únicamente las palabras pronunciadas, sin resumir, traducir ni agregar comentarios. Conservá nombres propios y términos de PITLANE. Si no hay voz inteligible, devolvé una cadena vacía." },
+      { inlineData: { mimeType: safeMime, data: audioBase64 } }
+    ]
+  }]);
+  return candidateText(result).replace(/^["“]|["”]$/g, "").trim();
 }
+
 async function respond(transcript, history) {
-  const tools = [
-    {
-      type: "function",
-      name: "listar_pendientes",
-      description: "Consulta las actividades activas de PITLANE en Notion. Usala cuando el usuario pregunte por pendientes, tareas, agenda o actividades abiertas. Es exclusivamente de lectura.",
-      parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
-      strict: true
-    },
-    {
-      type: "function",
-      name: "consultar_catalogo",
-      description: "Busca vehículos actualmente publicados en el catálogo de Google Sheets. Usala cuando el usuario pregunte por autos disponibles, stock, modelos, versiones, años, kilometraje o precios. Es exclusivamente de lectura. query debe ser una búsqueda breve con los términos que identifiquen el vehículo o tipo de unidad; usar cadena vacía para listar el catálogo.",
-      parameters: {
-        type: "object",
-        properties: { query: { type: "string", description: "Marca, modelo, versión, año u otros términos para filtrar el catálogo. Cadena vacía para todos." } },
-        required: ["query"],
-        additionalProperties: false
+  const tools = [{
+    functionDeclarations: [
+      {
+        name: "listar_pendientes",
+        description: "Consulta las actividades activas de PITLANE en Notion. Usala cuando el usuario pregunte por pendientes, tareas, agenda o actividades abiertas. Es exclusivamente de lectura.",
+        parameters: { type: "OBJECT", properties: {} }
       },
-      strict: true
-    }
-  ];
-  const instructions = [
+      {
+        name: "consultar_catalogo",
+        description: "Busca vehículos actualmente publicados en el catálogo de Google Sheets. Usala cuando el usuario pregunte por autos disponibles, stock, modelos, versiones, años, kilometraje o precios. Es exclusivamente de lectura.",
+        parameters: {
+          type: "OBJECT",
+          properties: { query: { type: "STRING", description: "Marca, modelo, versión, año u otros términos para filtrar el catálogo. Cadena vacía para todos." } },
+          required: ["query"]
+        }
+      }
+    ]
+  }];
+  const systemInstruction = [
     "Sos Jarvis, el asistente operativo de PITLANE.",
     "Respondé siempre en español argentino natural, con frases breves y claras, adecuadas para escucharse en voz alta.",
     "No afirmes que sos ChatGPT ni que compartís automáticamente sus conversaciones o memoria.",
@@ -232,22 +237,22 @@ async function respond(transcript, history) {
     "Si una herramienta informa un error o no está configurada, explicalo claramente. No simules haber consultado una fuente.",
     "En esta primera versión solo podés consultar información. No crees, edites, completes ni elimines tareas, no cambies datos y no envíes mensajes."
   ].join("\n");
-  const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
-  let input = [...history, { role: "user", content: transcript }];
-  let response = await openAI("/responses", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, instructions, input, tools, tool_choice: "auto", max_output_tokens: 450, store: false })
-  });
+  const contents = history.map(item => ({
+    role: item.role === "assistant" ? "model" : "user",
+    parts: [{ text: item.content }]
+  }));
+  contents.push({ role: "user", parts: [{ text: transcript }] });
+  let response = await geminiGenerate(contents, { systemInstruction, tools });
   const usedTools = [];
   const results = [];
   for (let round = 0; round < 3; round++) {
-    const calls = (response.output || []).filter(item => item.type === "function_call");
-    if (!calls.length) return { answer: outputText(response), tools: usedTools, toolResults: results };
-    const outputs = [];
+    const modelContent = candidateContent(response);
+    const calls = (modelContent.parts || []).filter(part => part.functionCall).map(part => part.functionCall);
+    if (!calls.length) return { answer: candidateText(response), tools: usedTools, toolResults: results };
+    contents.push(modelContent);
+    const functionResponses = [];
     for (const call of calls.slice(0, 2)) {
-      let args = {};
-      try { args = JSON.parse(call.arguments || "{}"); } catch {}
+      const args = call.args || {};
       let result;
       try {
         if (call.name === "listar_pendientes") result = await listarPendientes();
@@ -258,27 +263,23 @@ async function respond(transcript, history) {
       }
       usedTools.push(call.name);
       results.push({ tool: call.name, result });
-      outputs.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(result) });
+      functionResponses.push({ functionResponse: { name: call.name, response: { result } } });
     }
-    input = [...input, ...(response.output || []), ...outputs];
-    response = await openAI("/responses", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, instructions, input, tools, tool_choice: "auto", max_output_tokens: 450, store: false })
-    });
+    contents.push({ role: "user", parts: functionResponses });
+    response = await geminiGenerate(contents, { systemInstruction, tools });
   }
-  return { answer: outputText(response) || "La consulta superó el límite de pasos de esta versión.", tools: usedTools, toolResults: results };
+  return { answer: candidateText(response) || "La consulta superó el límite de pasos de esta versión.", tools: usedTools, toolResults: results };
 }
 module.exports = async function (req, res) {
   if (!validSession(req)) return json(res, 401, { error: "Sesión vencida. Volvé a ingresar." });
   if (req.method === "GET") {
     const missing = [];
-    if (!process.env.OPENAI_API_KEY) missing.push("OPENAI_API_KEY");
+    if (!process.env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
     if (!process.env.JARVIS_NOTION_API_KEY) missing.push("NOTION_API_KEY");
     return json(res, 200, { configured: missing.length === 0, missing });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
-  if (!process.env.OPENAI_API_KEY) return json(res, 503, { error: "Falta configurar OPENAI_API_KEY en Vercel." });
+  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });
   try {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const transcript = body.transcript ? String(body.transcript).trim() : await transcribe(String(body.audioBase64 || ""), String(body.mimeType || ""));
