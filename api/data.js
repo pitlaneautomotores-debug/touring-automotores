@@ -172,7 +172,8 @@ function readValue(property, type) {
     case "relation": return (property.relation || []).map(x => x.id);
     case "url": return property.url || "";
     case "email": return property.email || "";
-    case "phone_number": return property.phone_number || "";\n    case "files": return (property.files || []).map(file => ({ id: file.id, filename: file.name || "", url: file.file?.url || file.external?.url || "" }));
+    case "phone_number": return property.phone_number || "";
+    case "files": return (property.files || []).map(file => ({ id: file.id, filename: file.name || "", url: file.file?.url || file.external?.url || "" }));
     default: return "";
   }
 }
@@ -185,7 +186,8 @@ function writeValue(type, value) {
   if (type === "number") return { number: value === "" || value === null ? null : Number(value) };
   if (type === "select" || type === "status") return { [type]: value ? { name: String(value) } : null };
   if (type === "date") return { date: value ? { start: String(value) } : null };
-  if (type === "checkbox") return { checkbox: Boolean(value) };\n  if (type === "files") return { files: (Array.isArray(value) ? value : []).filter(file => file?.url).map(file => ({ type: "external", name: String(file.filename || "archivo"), external: { url: String(file.url) } })) };
+  if (type === "checkbox") return { checkbox: Boolean(value) };
+  if (type === "files") return { files: (Array.isArray(value) ? value : []).filter(file => file?.url).map(file => ({ type: "external", name: String(file.filename || "archivo"), external: { url: String(file.url) } })) };
   if (type === "relation") {
     const ids = (Array.isArray(value) ? value : value ? [value] : []).map(String).filter(x => /^[0-9a-f-]{32,36}$/i.test(x));
     return { relation: ids.map(id => ({ id })) };
