@@ -278,6 +278,64 @@ async function relationTitleIndex() {
   }
   return index;
 }
+function vehicleOwnerFields(fields) {
+  const name = String(fields["Propietario / contacto"] || "").trim();
+  const dni = String(fields["DNI / CUIT"] || "").trim();
+  const phone = String(fields["Teléfono"] || "").trim();
+  const email = String(fields.Email || "").trim();
+  if (!name && !dni && !phone && !email) return null;
+  const origin = String(fields["Origen del contacto"] || "").trim();
+  const validOrigins = ["WhatsApp","Instagram","Facebook","Referido","Web","Otro"];
+  const titular = String(fields["¿Es titular registral?"] || "").trim();
+  return {
+    "Cliente": name || phone || dni || "Titular sin identificar",
+    "DNI / CUIT": dni,
+    "Teléfono": phone,
+    "Email": email,
+    "Tipo de cliente": "Propietario",
+    "Estado": "Potencial",
+    "Condición frente al vehículo": titular === "Sí" ? "Titular registral" : titular === "No" ? "Apoderado" : "Pendiente",
+    "Canal de origen": validOrigins.includes(origin) ? origin : "Otro"
+  };
+}
+async function syncVehicleOwner(vehicleId, fields, currentPage) {
+  if (fields.Cliente && (Array.isArray(fields.Cliente) ? fields.Cliente.length : true)) return null;
+  const ownerFields = vehicleOwnerFields(fields);
+  if (!ownerFields) return null;
+  let ownerId = currentPage?.properties?.Propietario?.relation?.[0]?.id || null;
+  if (!ownerId) {
+    const clients = await querySource("clients");
+    const phone = String(fields["Teléfono"] || "").trim();
+    const dni = String(fields["DNI / CUIT"] || "").trim();
+    const match = clients.find(page => {
+      const p = page.properties || {};
+      const storedPhone = String(p["Teléfono"]?.phone_number || "").trim();
+      const storedDni = textValue(p["DNI / CUIT"]?.rich_text).trim();
+      return (phone && storedPhone === phone) || (dni && storedDni === dni);
+    });
+    ownerId = match?.id || null;
+  }
+  const clientProperties = buildProperties("clients", ownerFields);
+  if (ownerId) {
+    const existingClient = await notion("pages/" + ownerId);
+    const existingVehicleIds = (existingClient.properties?.Vehículos?.relation || []).map(item => item.id);
+    clientProperties.Vehículos = { relation: [...new Set([...existingVehicleIds, vehicleId])].map(id => ({ id })) };
+    await notion("pages/" + ownerId, { method: "PATCH", body: JSON.stringify({ properties: clientProperties }) });
+  } else {
+    clientProperties.Vehículos = { relation: [{ id: vehicleId }] };
+    const createdClient = await notion("pages", {
+      method: "POST",
+      body: JSON.stringify({ parent: { type: "data_source_id", data_source_id: SOURCES.clients }, properties: clientProperties })
+    });
+    ownerId = createdClient.id;
+  }
+  await notion("pages/" + vehicleId, {
+    method: "PATCH",
+    body: JSON.stringify({ properties: { Propietario: { relation: [{ id: ownerId }] } } })
+  });
+  return ownerId;
+}
+
 module.exports = async function(req, res) {
   if (!validSession(req)) return json(res, 401, { error: "Sesión vencida. Volvé a ingresar." });
   if (!["GET", "POST", "PATCH", "DELETE"].includes(req.method)) return json(res, 405, { error: "Método no permitido." });
@@ -303,7 +361,7 @@ module.exports = async function(req, res) {
         if (!fields["Estado del proceso"]) properties["Estado comercial"] = { status: { name: "En evaluación" } };
       }
     }
-    let result;
+    let result, currentPage = null, ownerWarning = null;
     if (req.method === "POST") {
       result = await notion("pages", {
         method: "POST",
@@ -312,16 +370,24 @@ module.exports = async function(req, res) {
     } else {
       const recordId = String(body.recordId || "");
       if (!/^[0-9a-f-]{32,36}$/i.test(recordId)) return json(res, 400, { error: "Identificador de registro inválido." });
+      if (table === "vehicles") currentPage = await notion("pages/" + recordId);
       if (table === "vehicles" && fields["Código PL definitivo"] && !fields["Estado del proceso"]) {
-        const current = await notion("pages/" + recordId);
-        const status = current.properties?.["Estado comercial"]?.status?.name;
+        const status = currentPage?.properties?.["Estado comercial"]?.status?.name;
         const allowed = ["Captación aprobada", "Aprobado para publicar", "Publicado", "En negociación", "Reservado", "Transferencia en curso", "Entregado / cerrado", "Vendido"];
         if (!allowed.includes(status)) return json(res, 400, { error: "Primero aprobá la captación; recién entonces se asigna el código comercial." });
       }
       result = await notion("pages/" + recordId, { method: "PATCH", body: JSON.stringify({ properties }) });
     }
+    if (table === "vehicles" && !fields.Cliente) {
+      try {
+        await syncVehicleOwner(result.id, fields, currentPage || result);
+        result = await notion("pages/" + result.id);
+      } catch (error) {
+        ownerWarning = "El vehículo se guardó, pero no se pudo vincular el titular: " + (error.message || "error de Notion.");
+      }
+    }
     const names = table === "vehicles" ? await relationTitleIndex() : {};
-    return json(res, req.method === "POST" ? 201 : 200, { record: toRecord(result, table, names), source: "Notion" });
+    return json(res, req.method === "POST" ? 201 : 200, { record: toRecord(result, table, names), source: "Notion", ...(ownerWarning ? { warning: ownerWarning } : {}) });
   } catch (error) {
     console.error("[PITLANE_NOTION_DATA_ERROR]", error?.stack || error);
     const status = error.status || 500;
