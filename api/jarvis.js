@@ -71,7 +71,7 @@ function getTask(page) {
   };
 }
 async function listarPendientes() {
-  const token = String(process.env.NOTION_API_KEY || "").trim();
+  const token = String(process.env.JARVIS_NOTION_API_KEY || "").trim();
   if (!token) return { error: "La integración de Notion todavía no está configurada en el backend." };
   const response = await fetch("https://api.notion.com/v1/data_sources/" + NOTION_DATA_SOURCE_ID + "/query", {
     method: "POST",
@@ -274,7 +274,7 @@ module.exports = async function (req, res) {
   if (req.method === "GET") {
     const missing = [];
     if (!process.env.OPENAI_API_KEY) missing.push("OPENAI_API_KEY");
-    if (!process.env.NOTION_API_KEY) missing.push("NOTION_API_KEY");
+    if (!process.env.JARVIS_NOTION_API_KEY) missing.push("NOTION_API_KEY");
     return json(res, 200, { configured: missing.length === 0, missing });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
