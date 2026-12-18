@@ -199,7 +199,7 @@ export default function Jarvis() {
         {answer && <div className="jarvis-answer"><span>JARVIS</span><p>{answer}</p></div>}
       </div>}
 
-      <div className="jarvis-footnote"><Check size={13}/> Solo lectura · El audio no se conserva; el contexto textual se cifra por 8 horas.</div>
+      <div className="jarvis-footnote"><Check size={13}/> Notion: lectura y escritura en los módulos del Workspace · Google Sheets: {config.capabilities?.googleSheets === "read-write" ? "lectura y escritura" : "solo lectura hasta habilitar el puente"} · El audio no se conserva; el contexto textual se cifra por 8 horas.</div>
     </section>
   );
 }
