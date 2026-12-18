@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 
 const NOTION_DATA_SOURCE_ID = "439c772f-057f-817b-bc90-000bbbc7866d";
 const OPENAI_URL = "https://api.openai.com/v1";
+const CATALOGO_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTA2DICZm2m_rzEcA_MMLwqdCLcuQxa8imn-0lPKo_I2F6VWUoxLPT9wdqa-T51EE2-AErDNRnyBBIh/pub?gid=1001&single=true&output=csv";
 const MAX_AUDIO_BYTES = 2.5 * 1024 * 1024;
 const HISTORY_COOKIE = "jarvis_context";
 const HISTORY_MAX_AGE = 60 * 60 * 8;
@@ -84,7 +85,10 @@ async function listarPendientes() {
       filter: {
         and: [
           { property: "Activa", checkbox: { equals: true } },
-          { property: "Estado", status: { does_not_equal: "Hecha" } }
+          { or: [
+          { property: "Estado", status: { equals: "Por hacer" } },
+          { property: "Estado", status: { equals: "En curso" } }
+        ] }
         ]
       }
     })
@@ -102,6 +106,53 @@ async function listarPendientes() {
     (a.fecha || "9999").localeCompare(b.fecha || "9999")
   );
   return { total: tasks.length, tareas: tasks.slice(0, 30) };
+}
+function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; }
+        else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (ch !== "\r") cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function numberFromCell(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits ? Number(digits) : 0;
+}
+async function consultarCatalogo(query) {
+  const response = await fetch(CATALOGO_CSV_URL, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error("No se pudo leer el catálogo publicado de Google Sheets.");
+  const rows = parseCSV(await response.text()).slice(1);
+  const vehicles = rows.filter(row => row[0] && row[1] && row[2] && numberFromCell(row[6]) > 0).map(row => ({
+    id: String(row[0]).trim(),
+    marca: String(row[1]).trim(),
+    modelo: String(row[2]).trim(),
+    version: String(row[3] || "").trim(),
+    anio: String(row[4] || "").trim(),
+    kilometros: numberFromCell(row[5]),
+    precio: numberFromCell(row[6]),
+    moneda: String(row[7] || "USD").trim().toUpperCase(),
+    caja: String(row[8] || "").trim(),
+    descripcion: String(row[10] || "").trim()
+  }));
+  const terms = String(query || "").toLocaleLowerCase("es-AR").split(/\s+/).filter(Boolean);
+  const matches = terms.length
+    ? vehicles.filter(vehicle => {
+        const haystack = [vehicle.id, vehicle.marca, vehicle.modelo, vehicle.version, vehicle.anio, vehicle.caja, vehicle.descripcion].join(" ").toLocaleLowerCase("es-AR");
+        return terms.every(term => haystack.includes(term));
+      })
+    : vehicles;
+  return { fuente: "Google Sheets · catálogo publicado (solo lectura)", total: matches.length, vehiculos: matches.slice(0, 20) };
 }
 function outputText(response) {
   if (typeof response.output_text === "string") return response.output_text.trim();
@@ -139,7 +190,9 @@ async function transcribe(audioBase64, mimeType) {
   const form = new FormData();
   form.append("file", new Blob([buffer], { type: safeMime }), "jarvis-audio." + extension);
   form.append("model", process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-transcribe");
-  form.append("language", "es");
+  form.append("languages[]", "es");
+  form.append("prompt", "Conversación en español rioplatense sobre PITLANE, Jarvis, vehículos, tareas y operaciones. Nombres propios frecuentes: Yerba Buena, Tucumán, Ford Ranger.");
+  for (const keyword of ["PITLANE", "Jarvis", "Yerba Buena", "Tucumán", "Ford Ranger"]) form.append("keywords[]", keyword);
   const result = await openAI("/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY },
