@@ -19,7 +19,8 @@ const MAP = {
   vehicles: {
     "Expediente": ["Vehículo", "title"],
     "Estado del proceso": ["Estado comercial", "status"],
-    "Código PL definitivo": ["Código comercial", "text"],\n    "Honorarios Pitlane": ["Honorarios", "number"],
+    "Código PL definitivo": ["Código comercial", "text"],
+    "Honorarios Pitlane": ["Honorarios", "number"],
     "Fecha de apertura": ["Fecha de captación", "date"],
     "Responsable Pitlane": ["Responsable Pitlane", "text"],
     "Origen del contacto": ["Origen del contacto", "text"],
@@ -174,7 +175,8 @@ function readValue(property, type) {
     case "url": return property.url || "";
     case "email": return property.email || "";
     case "phone_number": return property.phone_number || "";
-    case "files": return (property.files || []).map(file => ({ id: file.id, filename: file.name || "", url: file.file?.url || file.external?.url || "" }));\n    case "auto_increment_id": return property.unique_id ? String(property.unique_id.prefix || "") + String(property.unique_id.number || "") : "";
+    case "files": return (property.files || []).map(file => ({ id: file.id, filename: file.name || "", url: file.file?.url || file.external?.url || "" }));
+    case "auto_increment_id": return property.unique_id ? String(property.unique_id.prefix || "") + String(property.unique_id.number || "") : "";
     default: return "";
   }
 }
