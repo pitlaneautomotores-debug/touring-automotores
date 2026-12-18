@@ -310,12 +310,12 @@ async function respond(transcript, history) {
         parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "Marca, modelo, versión o identificador. Vacío para todo." } }, required: ["query"] }
       },
       {
-{
         name: "actualizar_catalogo",
         description: "Actualiza un vehículo existente directamente en la planilla Google Sheets. Primero consultá el catálogo para obtener el ID exacto. Solo usala si el usuario pidió expresamente el cambio. Campos: marca, modelo, version, anio, kilometros, precio, moneda, caja, descripcion.",
         parameters: { type: "OBJECT", properties: { id: { type: "STRING" }, fields: { type: "OBJECT" } }, required: ["id","fields"] }
       },
-              name: "buscar_registros",
+      {
+        name: "buscar_registros",
         description: "Busca registros en cualquier módulo del Workspace Notion. Siempre buscá antes de editar. Tablas: vehicles, clients, inspections, documents, followup, leads, market, operations, history, ideas, tasks.",
         parameters: { type: "OBJECT", properties: { table: { type: "STRING", enum: WORKSPACE_TABLES }, query: { type: "STRING", description: "Nombre, patente, teléfono, modelo o términos de búsqueda." } }, required: ["table","query"] }
       },
