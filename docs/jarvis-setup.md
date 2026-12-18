@@ -22,7 +22,7 @@ La integración interna debe tener permisos de lectura y escritura de contenido 
 
 ## Variables de Vercel
 
-Proyecto `pitlane-panel`, Preview, rama `feat/workspace-notion-jarvis-ops`:
+Proyecto `pitlane-panel`, Preview, rama `feat/pitlane-admin`:
 
 - `NOTION_API_KEY`: integración interna Notion con lectura/escritura en las bases de arriba.
 - `JARVIS_GEMINI_PROXY_URL`: endpoint del proxy autenticado de Gemini en el Preview aislado de `pitlane-bot`. Ya está configurado en el Preview de `pitlane-panel`.
@@ -33,7 +33,7 @@ No pegar secretos en el repositorio, el frontend, Notion ni el chat.
 
 ## Jarvis
 
-Jarvis puede consultar, crear y actualizar registros de Notion en los módulos listados. Para modificar un registro debe buscarlo primero y usar el ID exacto. No hay herramienta de borrado. No publica vehículos ni envía mensajes externos. La asignación de código comercial queda condicionada a la aprobación de captación.
+Jarvis puede consultar, crear y actualizar registros de Notion en los módulos listados. Para modificar un registro debe buscarlo primero y usar el ID exacto. No hay herramienta de borrado ni publicación automática de vehículos. Para enviar una respuesta desde el Inbox, Jarvis muestra el texto y exige una confirmación verbal en el turno siguiente; el backend de Inbox limita el envío a WhatsApp y consultas web. La asignación de código comercial queda condicionada a la aprobación de captación.
 
 Herramientas disponibles:
 - `buscar_conversaciones`, `consultar_mensajes` y `enviar_respuesta` para el Inbox multicanal. El envío exige que Jarvis muestre el texto y reciba una confirmación verbal en el turno siguiente.
@@ -66,7 +66,7 @@ Para habilitarlo, el script debe agregarse como proyecto vinculado a la planilla
 
 - `api/data.js` ya apunta a Notion y no usa Airtable para lectura/escritura de registros.
 - Las cargas de fotografías y documentos ahora usan el flujo File Uploads de Notion. Cada fotografía crea su propio registro de inspección para no sobrescribir archivos anteriores. El código del Workspace ya no referencia la API de Airtable; `AIRTABLE_PAT` quedó obsoleta en este proyecto.
-- Meta/Inbox continúa separado. Los canales necesitan pruebas reales de recepción y respuesta; Jarvis no envía mensajes.
+- Meta/Inbox continúa en `pitlane-bot` y Supabase. Jarvis ya puede consultar conversaciones y mensajes; el envío requiere confirmación verbal y está limitado a WhatsApp y consultas web. Faltan pruebas reales autenticadas.
 - Supabase no se retira sin auditar primero sus usos y almacenamiento.
 - No se modifica producción durante esta fase.
 
