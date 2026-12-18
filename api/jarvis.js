@@ -334,7 +334,7 @@ module.exports = async function (req, res) {
     if (!process.env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
     if (!process.env.NOTION_API_KEY) missing.push("NOTION_API_KEY");
     const sheetsWritable = Boolean(process.env.JARVIS_SHEETS_WRITE_URL && process.env.JARVIS_SHEETS_WRITE_SECRET);
-    return json(res, 200, { configured: missing.length === 0, missing, capabilities: { notion: "read-write", googleSheets: sheetsWritable ? "read-write" : "read-only" } });
+    return json(res, 200, { configured: missing.length === 0, missing, capabilities: { notion: process.env.NOTION_API_KEY ? "read-write" : "not-configured", googleSheets: sheetsWritable ? "read-write" : "read-only" } });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Método no permitido." });
   if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "Falta configurar GEMINI_API_KEY en Vercel." });
