@@ -201,54 +201,73 @@ async function transcribe(audioBase64, mimeType) {
   return String(result.text || "").trim();
 }
 async function respond(transcript, history) {
-  const tools = [{
-    type: "function",
-    name: "listar_pendientes",
-    description: "Consulta las actividades activas de PITLANE en Notion. Usala cuando el usuario pregunte por pendientes, tareas, agenda o actividades abiertas. Es exclusivamente de lectura.",
-    parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
-    strict: true
-  }];
+  const tools = [
+    {
+      type: "function",
+      name: "listar_pendientes",
+      description: "Consulta las actividades activas de PITLANE en Notion. Usala cuando el usuario pregunte por pendientes, tareas, agenda o actividades abiertas. Es exclusivamente de lectura.",
+      parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+      strict: true
+    },
+    {
+      type: "function",
+      name: "consultar_catalogo",
+      description: "Busca vehículos actualmente publicados en el catálogo de Google Sheets. Usala cuando el usuario pregunte por autos disponibles, stock, modelos, versiones, años, kilometraje o precios. Es exclusivamente de lectura. query debe ser una búsqueda breve con los términos que identifiquen el vehículo o tipo de unidad; usar cadena vacía para listar el catálogo.",
+      parameters: {
+        type: "object",
+        properties: { query: { type: "string", description: "Marca, modelo, versión, año u otros términos para filtrar el catálogo. Cadena vacía para todos." } },
+        required: ["query"],
+        additionalProperties: false
+      },
+      strict: true
+    }
+  ];
   const instructions = [
     "Sos Jarvis, el asistente operativo de PITLANE.",
     "Respondé siempre en español argentino natural, con frases breves y claras, adecuadas para escucharse en voz alta.",
     "No afirmes que sos ChatGPT ni que compartís automáticamente sus conversaciones o memoria.",
     "Para preguntas sobre pendientes, tareas, agenda o actividades abiertas, usá listar_pendientes antes de responder.",
-    "Las tareas abiertas son las que están activas y no tienen estado Hecha. No inventes tareas, fechas, prioridades ni resultados.",
-    "Si la herramienta informa un error o no está configurada, explicalo claramente. No simules haber consultado Notion.",
-    "En esta primera versión solo podés consultar información. No crees, edites, completes ni elimines tareas y no envíes mensajes."
+    "Para preguntas sobre vehículos, stock, versiones, kilometraje o precios, usá consultar_catalogo antes de responder.",
+    "Usá únicamente los datos devueltos por las herramientas. No inventes vehículos, disponibilidad, precios, fechas, prioridades ni resultados.",
+    "Si una herramienta informa un error o no está configurada, explicalo claramente. No simules haber consultado una fuente.",
+    "En esta primera versión solo podés consultar información. No crees, edites, completes ni elimines tareas, no cambies datos y no envíes mensajes."
   ].join("\n");
   const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
-  const first = await openAI("/responses", {
+  let input = [...history, { role: "user", content: transcript }];
+  let response = await openAI("/responses", {
     method: "POST",
     headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model, instructions, input: [...history, { role: "user", content: transcript }], tools, tool_choice: "auto",
-      max_output_tokens: 450, store: false
-    })
+    body: JSON.stringify({ model, instructions, input, tools, tool_choice: "auto", max_output_tokens: 450, store: false })
   });
-  const call = (first.output || []).find(item => item.type === "function_call" && item.name === "listar_pendientes");
-  if (!call) return { answer: outputText(first) || "No pude preparar una respuesta." };
-  let toolResult;
-  try {
-    toolResult = await listarPendientes();
-  } catch (error) {
-    toolResult = { error: error.message || "No se pudo consultar Notion." };
+  const usedTools = [];
+  const results = [];
+  for (let round = 0; round < 3; round++) {
+    const calls = (response.output || []).filter(item => item.type === "function_call");
+    if (!calls.length) return { answer: outputText(response), tools: usedTools, toolResults: results };
+    const outputs = [];
+    for (const call of calls.slice(0, 2)) {
+      let args = {};
+      try { args = JSON.parse(call.arguments || "{}"); } catch {}
+      let result;
+      try {
+        if (call.name === "listar_pendientes") result = await listarPendientes();
+        else if (call.name === "consultar_catalogo") result = await consultarCatalogo(args.query || "");
+        else result = { error: "Herramienta no disponible." };
+      } catch (error) {
+        result = { error: error.message || "No se pudo consultar la fuente." };
+      }
+      usedTools.push(call.name);
+      results.push({ tool: call.name, result });
+      outputs.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(result) });
+    }
+    input = [...input, ...(response.output || []), ...outputs];
+    response = await openAI("/responses", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, instructions, input, tools, tool_choice: "auto", max_output_tokens: 450, store: false })
+    });
   }
-  const second = await openAI("/responses", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model, instructions,
-      input: [
-        ...history,
-        { role: "user", content: transcript },
-        ...first.output,
-        { type: "function_call_output", call_id: call.call_id, output: JSON.stringify(toolResult) }
-      ],
-      max_output_tokens: 450, store: false
-    })
-  });
-  return { answer: outputText(second), tool: "listar_pendientes", toolResult };
+  return { answer: outputText(response) || "La consulta superó el límite de pasos de esta versión.", tools: usedTools, toolResults: results };
 }
 module.exports = async function (req, res) {
   if (!validSession(req)) return json(res, 401, { error: "Sesión vencida. Volvé a ingresar." });
@@ -272,7 +291,7 @@ module.exports = async function (req, res) {
       { role: "assistant", content: result.answer || "" }
     ].slice(-4);
     writeHistory(res, nextHistory);
-    return json(res, 200, { transcript, answer: result.answer, tool: result.tool || null, toolResult: result.toolResult || null });
+    return json(res, 200, { transcript, answer: result.answer, tools: result.tools || [], toolResults: result.toolResults || [] });
   } catch (error) {
     console.error("[JARVIS_ERROR]", error && (error.stack || error.message || String(error)));
     return json(res, error.status && error.status >= 400 && error.status < 500 ? error.status : 502, {
