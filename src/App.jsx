@@ -173,21 +173,21 @@ function App() {
     if(!selectedFiles.length)return;
     setPhotoUploading(true);
     try {
-      const inspection=await api("inspections","POST",{
-        "Registro de inspección":"Registro fotográfico · "+recTitle(vehicle),
-        "Fecha":new Date().toISOString().slice(0,10),
-        "Área":"Observación general",
-        "Elemento revisado":"Registro fotográfico",
-        "Estado":"No revisado",
-        "Origen del dato":"Observado por Pitlane",
-        "Detalle / observación":"Carga de fotografías desde PITLANE Workspace.",
-        "Responsable":"Pitlane",
-        "Vehículo":[vehicle.id]
-      });
-      const inspectionId=inspection.record?.id;
-      if(!inspectionId)throw new Error("Se creó la inspección pero no se recibió su identificador.");
       let uploaded=0;
       for(const file of selectedFiles) {
+        const inspection=await api("inspections","POST",{
+          "Registro de inspección":"Registro fotográfico · "+recTitle(vehicle)+" · "+file.name,
+          "Fecha":new Date().toISOString().slice(0,10),
+          "Área":"Observación general",
+          "Elemento revisado":"Registro fotográfico",
+          "Estado":"No revisado",
+          "Origen del dato":"Observado por Pitlane",
+          "Detalle / observación":"Archivo: "+file.name,
+          "Responsable":"Pitlane",
+          "Vehículo":[vehicle.id]
+        });
+        const inspectionId=inspection.record?.id;
+        if(!inspectionId)throw new Error("Se creó la inspección pero no se recibió su identificador.");
         const payload=await encodePhoto(file);
         const response=await fetch("/api/vehicle-photo",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({inspectionRecordId:inspectionId,...payload})});
         const result=await response.json();
