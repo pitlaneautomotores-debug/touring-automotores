@@ -1,0 +1,24 @@
+name: PITLANE inbox build
+
+on:
+  push:
+    branches:
+      - feat/pitlane-inbox-supabase-hook
+  pull_request:
+    branches:
+      - feat/pitlane-inbox-supabase-hook
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://build-placeholder.supabase.co
+          VITE_SUPABASE_ANON_KEY: build-placeholder-anon-key
