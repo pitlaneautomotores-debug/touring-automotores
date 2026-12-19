@@ -40,7 +40,8 @@ export function usePitlaneInbox(initialConversationId: string | null = null) {
     try {
       const params = new URLSearchParams();
       if (selectedConversationId) params.set("conversationId", selectedConversationId);
-      const response = await fetch(`/api/inbox${params.size ? `?${params.toString()}` : ""}`, {
+      const query = params.toString();
+      const response = await fetch(query ? `/api/inbox?${query}` : "/api/inbox", {
         method: "GET",
         credentials: "same-origin",
         headers: { Accept: "application/json" },
