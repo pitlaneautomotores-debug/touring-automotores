@@ -24,6 +24,7 @@ export interface PitlaneInboxProps {
   isOutboundEnabled?: boolean;
   errorMessage?: string | null;
   onSelectConversation?: (conversationId: string) => void;
+  onRefresh?: () => void;
   onSendMessage?: (conversationId: string, body: string) => Promise<void>;
 }
 
@@ -45,6 +46,7 @@ export function PitlaneInbox({
   isOutboundEnabled = false,
   errorMessage = null,
   onSelectConversation,
+  onRefresh,
   onSendMessage,
 }: PitlaneInboxProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -130,12 +132,22 @@ export function PitlaneInbox({
             <h1 className="text-lg font-semibold tracking-tight lowercase">
               pitlane <span className="text-neutral-400 font-normal">/ bandeja</span>
             </h1>
+            <div className="flex items-center gap-2">
+            <button
+              onClick={onRefresh}
+              disabled={!onRefresh || isLoading}
+              className="text-xs px-2 py-1 rounded border border-neutral-200 text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+              title="Actualizar bandeja"
+            >
+              Actualizar
+            </button>
             <button
               onClick={() => setOnlyUnread((u) => !u)}
               className={`text-xs px-2 py-1 rounded border transition ${onlyUnread ? "bg-neutral-900 text-white border-neutral-900" : "border-neutral-200 text-neutral-600 hover:bg-neutral-50"}`}
             >
               No leídos
             </button>
+            </div>
           </div>
           <div className="flex gap-1.5 flex-wrap">
             <button
