@@ -1,9 +1,8 @@
 import { usePitlaneInbox } from "../hooks/usePitlaneInbox";
-import { getSupabaseClient } from "../lib/supabaseClient";
 import { PitlaneInbox } from "./PitlaneInbox";
 
-function ConnectedPitlaneInbox({ client }: { client: ReturnType<typeof getSupabaseClient> }) {
-  const inbox = usePitlaneInbox({ client });
+export function PitlaneInboxContainer() {
+  const inbox = usePitlaneInbox();
 
   return (
     <PitlaneInbox
@@ -17,22 +16,8 @@ function ConnectedPitlaneInbox({ client }: { client: ReturnType<typeof getSupaba
       isLoading={inbox.isLoading}
       errorMessage={inbox.errorMessage}
       onSelectConversation={inbox.selectConversation}
+      onRefresh={() => void inbox.refresh()}
       isOutboundEnabled={false}
     />
   );
-}
-
-export function PitlaneInboxContainer() {
-  try {
-    return <ConnectedPitlaneInbox client={getSupabaseClient()} />;
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "No se pudo configurar la conexión con pitlane-core.";
-
-    return (
-      <div className="flex h-full items-center justify-center p-8 text-center text-sm text-red-400">
-        {message}
-      </div>
-    );
-  }
 }
