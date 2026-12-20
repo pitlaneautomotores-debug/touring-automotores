@@ -8,6 +8,8 @@ import {
   Sparkles, Sun, Moon, Upload, Users, X, Zap, Mic
 } from "lucide-react";
 import Jarvis from "./Jarvis";
+import VehicleStudio from "./VehicleStudio";
+import "./vehicle-studio.css";
 
 const API = "/api/data";
 const INFOAUTO_URL = "https://www.infoauto.com.ar/";
@@ -16,7 +18,7 @@ const nav = [
   { id: "capture", label: "Captación", icon: Plus, group: "workspace" },
   { id: "inbox", label: "Inbox", icon: Inbox, group: "workspace", hint: "Mensajes multicanal" },
   { id: "jarvis", label: "Jarvis", icon: Mic, group: "workspace", hint: "Asistente de voz" },
-  { id: "stock", label: "Stock", icon: CarFront, group: "vehicles" },
+  { id: "stock", label: "Vehículos", icon: CarFront, group: "vehicles" },
   { id: "cases", label: "Expedientes", icon: ClipboardList, group: "vehicles" },
   { id: "agenda", label: "Agenda", icon: CalendarDays, group: "management" },
   { id: "operations", label: "Operación", icon: Activity, group: "management" },
@@ -151,6 +153,7 @@ function App() {
   const [valumotorDetail,setValumotorDetail]=useState(null);
   const [valumotorDetailLoading,setValumotorDetailLoading]=useState(false);
   const [photoUploading,setPhotoUploading]=useState(false);
+  const [vehicleStudio,setVehicleStudio]=useState(false);
 
 
 
@@ -173,7 +176,7 @@ function App() {
   function notify(message){setToast(message);window.clearTimeout(notify.timer);notify.timer=window.setTimeout(()=>setToast(""),3000);}
   async function signIn(e){e.preventDefault();setBusy(true);setAuthError("");try{const r=await fetch("/api/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});const d=await r.json();if(!r.ok)throw new Error(d.error||"No se pudo ingresar.");const s=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});if(!(await s.json()).authenticated)throw new Error("La sesión no quedó guardada.");setAuthenticated(true);setPassword("");}catch(e){setAuthError(e.message);}finally{setBusy(false);}}
   async function signOut(){try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"});}finally{setAuthenticated(false);setData(emptyData);setActive("home");}}
-  async function save(table,fields,recordId=null){setSaving(true);try{const result=await api(table,recordId?"PATCH":"POST",fields,recordId);await refresh();setModal(null);notify(result.warning||(recordId?"Cambios guardados":"Registro creado"));return true;}catch(e){notify(e.message);return false;}finally{setSaving(false);}}
+  async function save(table,fields,recordId=null){setSaving(true);try{const result=await api(table,recordId?"PATCH":"POST",fields,recordId);await refresh();setModal(null);notify(result.warning||(recordId?"Cambios guardados":"Registro creado"));return result.record||true;}catch(e){notify(e.message);return false;}finally{setSaving(false);}}
   async function uploadVehiclePhotos(vehicle,files) {
     const selectedFiles=Array.from(files||[]).filter(file=>file.type.startsWith("image/"));
     if(!selectedFiles.length)return;
@@ -360,7 +363,7 @@ function App() {
   };
 
   const renderStock=()=> <section className="page">
-    <PageHeader eyebrow="INVENTARIO / UNIDADES" title="Stock" description="Vista interna de todas las unidades activas: en evaluación, aprobadas y publicadas." action={pageAction("Nuevo expediente",()=>go("capture"))}/>
+    <PageHeader eyebrow="INVENTARIO / UNIDADES" title="Vehículos" description="Ficha comercial, fotografías y estado de cada unidad en un único flujo." action={<div className="action-group"><button className="button secondary" onClick={()=>go("capture")}><Plus size={15}/> Captación</button><button className="button primary" onClick={()=>setVehicleStudio(true)}><CarFront size={15}/> Nueva ficha</button></div>}/>
     <div className="source-note"><Database size={14}/> Stock interno conectado a Notion. La presencia en esta pantalla no implica autorización de publicación; el catálogo público conserva su circuito independiente en Google Sheets.</div><div className="stock-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar marca, modelo o versión…"/></div><span className="count-label">{stockVehicles.length} unidades activas · {published.filter(v=>field(v,"Estado del proceso")!=="Vendido").length} publicadas</span></div>
     {stockVehicles.filter(v=>{const q=query.toLowerCase();return !q||[field(v,"Marca"),field(v,"Modelo"),field(v,"Versión"),field(v,"Patente")].join(" ").toLowerCase().includes(q);}).length? <div className="stock-grid">{stockVehicles.filter(v=>{const q=query.toLowerCase();return !q||[field(v,"Marca"),field(v,"Modelo"),field(v,"Versión"),field(v,"Patente")].join(" ").toLowerCase().includes(q);}).map(v=>{const photo=photoFor(v.id);const economic=field(v,"Precio de publicación propuesto")||field(v,"Precio pretendido por propietario")||field(v,"Neto pretendido");return <button className="stock-card" key={v.id} onClick={()=>{setSelected(v);setStockPreview(true);}}><div className="stock-image">{photo?<img src={photo} alt={recTitle(v)}/>:<><VehicleArt compact/><span className="photo-missing"><ImagePlus size={13}/> Foto pendiente</span></>}</div><div className="stock-card-body"><div className="stock-card-top"><Pill tone={statusTone(field(v,"Estado del proceso"))}>{field(v,"Estado del proceso")||"Sin estado"}</Pill><span className="stock-code">{field(v,"Código PL definitivo")||field(v,"Expediente")}</span></div><h3>{[field(v,"Marca"),field(v,"Modelo")].filter(Boolean).join(" ")}</h3><p>{[field(v,"Versión"),field(v,"Año")].filter(Boolean).join(" · ")}</p><div className="stock-specs"><span><Gauge size={13}/>{field(v,"Kilometraje")?Number(field(v,"Kilometraje")).toLocaleString("es-AR")+" km":"Km a confirmar"}</span><b>{money(economic)}</b></div></div></button>;})}</div>:<EmptyState icon={CarFront} title="No hay unidades activas" description="Las captaciones nuevas aparecen acá al guardarse como expedientes. Las unidades entregadas o descartadas quedan fuera de Stock." action={<button className="button secondary" onClick={()=>go("cases")}>Revisar expedientes <ArrowRight size={14}/></button>}/>}
   </section>;
@@ -460,6 +463,7 @@ function App() {
     </main>
     {selected&&stockPreview?<StockVehiclePreview vehicle={selected} photo={photoFor(selected.id)} onClose={()=>{setSelected(null);setStockPreview(false);}} onOpenFolder={()=>setStockPreview(false)}/>:null}
     {selected&&!stockPreview&&<VehicleDrawer vehicle={selected} photo={photoFor(selected.id)} photos={photosFor(selected.id)} inspections={data.inspections.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} documents={data.documents.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} followup={data.followup.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} market={data.market.filter(r=>(field(r,"Vehículo")||[]).some(x=>(typeof x==="string"?x:x.id)===selected.id))} onUpload={files=>uploadVehiclePhotos(selected,files)} onSaveVehicle={async fields=>{const ok=await save("vehicles",fields,selected.id);if(ok)setSelected(s=>s?({...s,fields:{...s.fields,...fields}}):s);return ok;}} onSaveDocument={async(fields,id)=>{const ok=await save("documents",fields,id);return ok;}} onUploadDocument={uploadVehicleDocument} onSaveInspection={async(fields,id)=>{const ok=await save("inspections",fields,id);return ok;}} uploading={photoUploading} onClose={()=>setSelected(null)} onEdit={()=>setModal({type:"vehicle",record:selected})} onRefresh={refresh}/>}
+    {vehicleStudio&&<VehicleStudio onClose={()=>setVehicleStudio(false)} saving={saving} uploading={photoUploading} onSave={async(fields,files)=>{const record=await save("vehicles",fields);if(!record||!record.id)return false;if(files?.length)await uploadVehiclePhotos(record,files);else notify("Ficha creada y guardada en el expediente.");setVehicleStudio(false);return true;}} onUpload={uploadVehiclePhotos}/>}
     {modal&&<DataModal modal={modal} onClose={()=>setModal(null)} onSave={save} saving={saving}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
