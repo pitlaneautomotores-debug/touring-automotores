@@ -47,14 +47,11 @@ export default function VehicleStudio({onClose,onSave,onUpload,saving=false,uplo
     if(target===0&&(!values.Marca?.trim()||!values.Modelo?.trim()||!values.Año||values.Kilometraje===""||values.Kilometraje==null||!values["Estado físico general"])){
       setError("Completá marca, modelo, año, kilometraje y condición para continuar.");return false;
     }
-    if(target===1&&!values["Propietario / contacto"]?.trim()&&!values.Teléfono?.trim()){
-      setError("Ingresá al menos el nombre o el teléfono del titular.");return false;
-    }
     setError("");return true;
   };
   const goTo=target=>{if(target>step&&!validate(step))return;setStep(target);setError("");};
   const submit=async()=>{
-    if(!validate(0)||!validate(1)){setStep(!values.Marca||!values.Modelo||!values.Año||values.Kilometraje===""?0:1);return;}
+    if(!validate(0)){setStep(0);return;}
     setError("");
     const fields={
       "Expediente":"CAP-"+Date.now().toString().slice(-8),
