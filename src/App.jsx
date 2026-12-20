@@ -428,12 +428,11 @@ function App() {
             <p style={{margin:"6px 0",fontSize:13,opacity:.75}}>{[field(r,"Teléfono"),field(r,"Origen")].filter(Boolean).join(" · ")}</p>
             {field(r,"Oferta")!==""&&<div style={{fontSize:13,marginBottom:8}}>{money(field(r,"Oferta"))}</div>}
             {field(r,"Observaciones")&&<p style={{fontSize:12,opacity:.7,margin:"6px 0 10px"}}>{field(r,"Observaciones")}</p>}
-            <label style={{display:"grid",gap:5,fontSize:11,opacity:.8}}>ETAPA<select value={stage} onChange={e=>save("leads",{"Estado comercial":e.target.value},r.id)} style={{width:"100%"}}>{stages.map(v=><option key={v}>{v}</option>)}</select></label>
+            <label style={{display:"grid",gap:5,fontSize:11,opacity:.8}}>ETAPA<select value={stage} onClick={e=>e.stopPropagation()} onChange={e=>{e.stopPropagation();save("leads",{"Estado comercial":e.target.value},r.id);}} style={{width:"100%"}}>{stages.map(v=><option key={v}>{v}</option>)}</select></label>
           </article>)}</div>
           {!cards.length&&<p style={{fontSize:12,opacity:.55}}>Sin oportunidades</p>}
         </section>;})}
       </div>
-      <div className="tabs-row">{Object.entries(configs).map(([k,v])=><button key={k} className={operationTab===k?"active":""} onClick={()=>{setOperationTab(k);setQuery("");}}>{v.title}<span>{v.rows.length}</span></button>)}</div>
     </section>;
     return <section className="page"><PageHeader eyebrow="GESTIÓN DIARIA" title={c.title} description={c.desc}/>
       <div className="tabs-row">{Object.entries(configs).map(([k,v])=><button key={k} className={operationTab===k?"active":""} onClick={()=>{setOperationTab(k);setQuery("");}}>{v.title}<span>{v.rows.length}</span></button>)}</div>
@@ -479,6 +478,7 @@ function CaptureWizard({onSave,saving,records=[],onStatusChange}) {
       "Expediente":"CAP-"+Date.now().toString().slice(-8),
       "Estado del proceso":rejected?"No captado":"En evaluación",
       "Estado de captación":form["Estado de captación"],
+      "Fecha de apertura":form["Fecha de apertura"]||new Date().toISOString().slice(0,10),
       "Link de referencia":form["Link de referencia"]||"",
       "Marca":form.Marca,"Modelo":form.Modelo,"Versión":form.Versión||"",
       "Año":parseNumber(form.Año),"Patente":form.Patente||"",
@@ -512,6 +512,7 @@ function CaptureWizard({onSave,saving,records=[],onStatusChange}) {
     <form className="capture-card" onSubmit={submit}>
       <div className="capture-card-head"><span className="eyebrow">01 / REFERENCIA</span><h2>Origen de la unidad</h2><p>Guardá el enlace de la publicación y los datos identificatorios disponibles.</p></div>
       <div className="form-grid">
+        <Input label="Fecha de ingreso" value={form["Fecha de apertura"]} onChange={v=>update("Fecha de apertura",v)} type="date"/>
         <Input label="Link de referencia" value={form["Link de referencia"]} onChange={v=>update("Link de referencia",v)} type="url" wide placeholder="https://…"/>
         <Input label="Marca" value={form.Marca} onChange={v=>update("Marca",v)} required/>
         <Input label="Modelo" value={form.Modelo} onChange={v=>update("Modelo",v)} required/>
