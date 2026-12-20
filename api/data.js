@@ -12,7 +12,8 @@ const SOURCES = {
   operations: "43ac772f-057f-81ff-ac16-000b38700d33",
   history: "43ac772f-057f-8175-a452-000b84872cbd",
   ideas: "439c772f-057f-8179-a98b-000bf7646fae",
-  tasks: "439c772f-057f-817b-bc90-000bbbc7866d"
+  tasks: "439c772f-057f-817b-bc90-000bbbc7866d",
+  quotes: "43cc772f-057f-812d-94b2-000bdc1db5f5"
 };
 
 const MAP = {
@@ -132,6 +133,13 @@ const MAP = {
     "Estado": ["Estado", "status"], "Prioridad": ["Prioridad", "select"],
     "Área": ["Área", "select"], "Fecha objetivo": ["Fecha objetivo", "date"],
     "Duración (min)": ["Duración (min)", "number"], "Resultado esperado": ["Resultado esperado", "text"]
+  },
+  quotes: {
+    "Presupuesto": ["Presupuesto", "title"], "Cliente": ["Cliente", "text"], "Teléfono": ["Teléfono", "phone_number"],
+    "Vehículo": ["Vehículo", "relation"], "Fecha de emisión": ["Fecha de emisión", "date"], "Vigencia hasta": ["Vigencia hasta", "date"],
+    "Precio ofrecido": ["Precio ofrecido", "number"], "Neto propietario": ["Neto propietario", "number"],
+    "Honorarios Pitlane": ["Honorarios Pitlane", "number"], "Modalidad de honorarios": ["Modalidad de honorarios", "select"],
+    "Estado": ["Estado", "select"], "Condiciones": ["Condiciones", "text"], "Observaciones": ["Observaciones", "text"]
   }
 };
 
