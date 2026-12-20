@@ -400,13 +400,33 @@ function App() {
     const configs={
       followup:{title:"Seguimiento",desc:"Tareas, compromisos y próximos contactos.",table:"followup",rows:data.followup,cols:["Actividad","Próxima acción","Fecha límite","Canal","Estado de tarea"],fields:["Actividad","Fecha y hora","Tipo","Canal","Resultado / detalle","Próxima acción","Fecha límite","Estado de tarea","Responsable"],primary:"Actividad"},
       clients:{title:"Contactos",desc:"Directorio central de propietarios, compradores y personas vinculadas a Pitlane.",table:"clients",rows:data.clients,cols:["Cliente","Teléfono","Email","Localidad"],fields:["Cliente","DNI / CUIT","Teléfono","Email","Domicilio","Localidad","Condición frente al vehículo","Observaciones del cliente"],primary:"Cliente"},
-      leads:{title:"Oportunidades",desc:"Consultas calificadas, interés por vehículos y avance comercial.",table:"leads",rows:data.leads,cols:["Interesado","Teléfono","Origen","Estado comercial","Oferta"],fields:["Interesado","Teléfono","Email","Fecha de ingreso","Origen","Estado comercial","Oferta","Forma de pago","Observaciones","Próximo seguimiento"],primary:"Interesado"},
+      leads:{title:"Oportunidades",desc:"Seguimiento comercial de cada interesado.",table:"leads",rows:data.leads,cols:["Interesado","Teléfono","Origen","Estado comercial","Oferta"],fields:["Interesado","Teléfono","Email","Fecha de ingreso","Origen","Estado comercial","Oferta","Forma de pago","Observaciones","Próximo seguimiento"],primary:"Interesado"},
       documents:{title:"Documentos",desc:"Control de documentación recibida, pendiente y vencida.",table:"documents",rows:data.documents,cols:["Documento / consulta","Tipo","Estado","Fecha de recepción","Vencimiento"],fields:["Documento / consulta","Tipo","Estado","Fecha de solicitud","Fecha de recepción","Vencimiento","Observaciones"],primary:"Documento / consulta"},
       operations:{title:"Operaciones",desc:"Cierres, importes y documentación final.",table:"operations",rows:data.operations,cols:["Operación","Comprador","Fecha de operación","Precio final de venta","Estado del pago"],fields:["Operación","Comprador","Teléfono comprador","Fecha de operación","Precio final de venta","Importe al propietario","Honorarios Pitlane","Gastos asociados","Modalidad de pago","Estado del pago","Observaciones"],primary:"Operación"},
       quotes:{title:"Presupuestos",desc:"Propuestas comerciales emitidas, vigencia y estado de respuesta.",table:"quotes",rows:data.quotes,cols:["Presupuesto","Cliente","Fecha de emisión","Precio ofrecido","Estado"],fields:["Presupuesto","Cliente","Teléfono","Vehículo","Fecha de emisión","Vigencia hasta","Precio ofrecido","Neto propietario","Honorarios Pitlane","Modalidad de honorarios","Estado","Condiciones","Observaciones"],primary:"Presupuesto"},
       channels:{title:"Canales y conexiones",desc:"Prepará los datos de WhatsApp y del sitio público. La vinculación se realiza manualmente desde cada proveedor; esta pantalla no inicia conexiones ni envía mensajes.",table:"channels",rows:data.channels,cols:["Canal","Estado","Número de WhatsApp","URL de WhatsApp","URL del sitio público"],fields:["Canal","Estado","Número de WhatsApp","URL de WhatsApp","URL del sitio público","Usuario / perfil","Instrucciones / notas","Última revisión"],primary:"Canal"}
     };
-    const c=configs[operationTab]||configs.followup;const rows=c.rows.filter(r=>!query||Object.values(r.fields||{}).join(" ").toLowerCase().includes(query.toLowerCase()));
+    const c=configs[operationTab]||configs.followup;
+    const rows=c.rows.filter(r=>!query||Object.values(r.fields||{}).join(" ").toLowerCase().includes(query.toLowerCase()));
+    const stages=["Nuevo","Contactado","Visita","Negociación","Vendido","Perdido"];
+    if(operationTab==="leads") return <section className="page">
+      <PageHeader eyebrow="GESTIÓN COMERCIAL" title="Oportunidades" description="Tablero de seguimiento comercial." action={pageAction("Nueva oportunidad",()=>setModal({type:"generic",table:"leads",fields:configs.leads.fields,title:"Nueva oportunidad"}))}/>
+      <div className="table-toolbar"><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar interesado, teléfono o vehículo…"/></div><span className="count-label">{rows.length} oportunidades</span></div>
+      <div className="opportunity-board" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(210px,1fr))",gap:12,overflowX:"auto",paddingBottom:12,alignItems:"start"}}>
+        {stages.map(stage=>{const cards=rows.filter(r=>field(r,"Estado comercial")===stage);return <section key={stage} className="opportunity-column" style={{minWidth:210,background:"var(--panel, rgba(255,255,255,.035))",border:"1px solid var(--line, rgba(255,255,255,.09))",borderRadius:14,padding:12}}>
+          <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:12}}><b>{stage}</b><span className="count-label">{cards.length}</span></header>
+          <div style={{display:"grid",gap:9}}>{cards.map(r=><article key={r.id} className="opportunity-card" style={{border:"1px solid var(--line, rgba(255,255,255,.1))",borderRadius:11,padding:12,background:"var(--surface, rgba(0,0,0,.12))"}}>
+            <b>{field(r,"Interesado")||"Sin nombre"}</b>
+            <p style={{margin:"6px 0",fontSize:13,opacity:.75}}>{[field(r,"Teléfono"),field(r,"Origen")].filter(Boolean).join(" · ")}</p>
+            {field(r,"Oferta")!==""&&<div style={{fontSize:13,marginBottom:8}}>{money(field(r,"Oferta"))}</div>}
+            {field(r,"Observaciones")&&<p style={{fontSize:12,opacity:.7,margin:"6px 0 10px"}}>{field(r,"Observaciones")}</p>}
+            <label style={{display:"grid",gap:5,fontSize:11,opacity:.8}}>ETAPA<select value={stage} onChange={e=>save("leads",{"Estado comercial":e.target.value},r.id)} style={{width:"100%"}}>{stages.map(v=><option key={v}>{v}</option>)}</select></label>
+          </article>)}</div>
+          {!cards.length&&<p style={{fontSize:12,opacity:.55}}>Sin oportunidades</p>}
+        </section>;})}
+      </div>
+      <div className="tabs-row">{Object.entries(configs).map(([k,v])=><button key={k} className={operationTab===k?"active":""} onClick={()=>{setOperationTab(k);setQuery("");}}>{v.title}<span>{v.rows.length}</span></button>)}</div>
+    </section>;
     return <section className="page"><PageHeader eyebrow="GESTIÓN DIARIA" title={c.title} description={c.desc}/>
       <div className="tabs-row">{Object.entries(configs).map(([k,v])=><button key={k} className={operationTab===k?"active":""} onClick={()=>{setOperationTab(k);setQuery("");}}>{v.title}<span>{v.rows.length}</span></button>)}</div>
       <div className="table-panel"><div className="table-toolbar"><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={"Buscar en "+c.title.toLowerCase()+"…"}/></div><span className="count-label">{rows.length} registros</span><button className="button primary small" onClick={()=>setModal({type:"generic",table:c.table,fields:c.fields,title:"Nuevo registro · "+c.title,vehicles:data.vehicles})}><Plus size={14}/> Nuevo</button></div>
@@ -439,31 +459,72 @@ function App() {
 }
 
 function CaptureWizard({onSave,saving}) {
-  const steps=["Titular","Vehículo","Inspección","Documentación","Evaluación","Decisión"];
-  const [step,setStep]=useState(0);
-  const [form,setForm]=useState(()=>{try{return JSON.parse(localStorage.getItem("pitlane-capture-draft-v2"))||{};}catch{return {};}});
+  const [form,setForm]=useState({ "Estado de captación":"Ingresado", "Fecha de apertura":new Date().toISOString().slice(0,10) });
   const [error,setError]=useState("");
-  useEffect(()=>{localStorage.setItem("pitlane-capture-draft-v2",JSON.stringify(form));},[form]);
-  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
-  const next=()=>{setError("");if(step===1&&(!form.Marca||!form.Modelo)){setError("Completá marca y modelo para continuar.");return;}setStep(s=>Math.min(5,s+1));};
-  const previous=()=>{setError("");setStep(s=>Math.max(0,s-1));};
-  const submit=()=>{if(!form.Marca||!form.Modelo){setStep(1);setError("Completá marca y modelo.");return;}const fields={"Expediente":"EXP-"+Date.now().toString().slice(-8),"Estado del proceso":form.Decision==="No captar"?"No captado":"En evaluación","Propietario / contacto":form["Propietario / contacto"]||"","DNI / CUIT":form["DNI / CUIT"],"¿Es titular registral?":form["¿Es titular registral?"],"Teléfono":form.Teléfono,"Email":form.Email,"Origen del contacto":form["Origen del contacto"],"Motivo de venta":form["Motivo de venta"],"Marca":form.Marca,"Modelo":form.Modelo,"Versión":form.Versión,"Año":parseNumber(form.Año),"Patente":form.Patente,"Kilometraje":parseNumber(form.Kilometraje),"Combustible":form.Combustible,"Transmisión":form.Transmisión,"Tracción":form.Tracción,"Color":form.Color,"Neto pretendido":parseNumber(form["Neto pretendido"]),"Modalidad de honorarios":form["Modalidad de honorarios"],"Resumen de evaluación":form["Resumen de evaluación"]||"Pendiente de inspección y evaluación de mercado.","Pendientes principales":[form["Pendientes de inspección"],form["Documentación pendiente"],form["Documentación del titular"]&&"Documentación del titular: "+form["Documentación del titular"],form["Cédula / título"]&&"Cédula / título: "+form["Cédula / título"],form["Situación registral"]&&"Situación registral: "+form["Situación registral"]].filter(Boolean).join(" · "),"Notas internas":[form["Notas internas"],form["Estado general declarado"]&&"Estado declarado: "+form["Estado general declarado"],form["Notas de inspección"]&&"Notas de inspección: "+form["Notas de inspección"]].filter(Boolean).join("\\n")};Object.keys(fields).forEach(k=>fields[k]===undefined||fields[k]===""?delete fields[k]:null);onSave(fields);};
-  return <section className="page capture-page"><PageHeader eyebrow="INGRESO DE VEHÍCULOS" title="Nueva captación" description="Una carpeta completa desde el primer contacto. El expediente se guarda en evaluación, sin código comercial ni publicación automática."/>
-    <div className="capture-layout"><div className="capture-main"><div className="stepper">{steps.map((s,i)=><button key={s} className={(i===step?"current ":"")+(i<step?"done":"")} onClick={()=>i<step&&setStep(i)}><span>{i<step?<Check size={13}/>:String(i+1).padStart(2,"0")}</span><b>{s}</b></button>)}</div>
-      <div className="capture-card"><div className="capture-card-head"><span className="eyebrow">ETAPA {String(step+1).padStart(2,"0")} / 06</span><h2>{steps[step]}</h2><p>{["Datos iniciales del titular y el origen del contacto.","Identificación de la unidad y sus características principales.","Registro de observaciones iniciales. No reemplaza una inspección técnica.","Documentación disponible y elementos pendientes.","Condiciones económicas preliminares. Los honorarios se definen después de inspeccionar.","Decisión inicial de Pitlane. La publicación requiere aprobación y autorización expresa."][step]}</p></div>
+  const update=(key,value)=>setForm(current=>({...current,[key]:value}));
+  const submit=e=>{
+    e.preventDefault();setError("");
+    if(!form.Marca||!form.Modelo){setError("Marca y modelo son obligatorios.");return;}
+    const rejected=form["Estado de captación"]==="Rechazado";
+    const fields={
+      "Expediente":"CAP-"+Date.now().toString().slice(-8),
+      "Estado del proceso":rejected?"No captado":"En evaluación",
+      "Estado de captación":form["Estado de captación"],
+      "Link de referencia":form["Link de referencia"]||"",
+      "Marca":form.Marca,"Modelo":form.Modelo,"Versión":form.Versión||"",
+      "Año":parseNumber(form.Año),"Patente":form.Patente||"",
+      "Kilometraje":parseNumber(form.Kilometraje),"Tipo":form.Tipo||"",
+      "Combustible":form.Combustible||"","Transmisión":form.Transmisión||"",
+      "Tracción":form.Tracción||"","Color":form.Color||"",
+      "Nombre propietario":form["Nombre propietario"]||"",
+      "Teléfono propietario":form["Teléfono propietario"]||"",
+      "Email propietario":form["Email propietario"]||"",
+      "DNI / CUIT propietario":form["DNI / CUIT propietario"]||"",
+      "Relación con vehículo":form["Relación con vehículo"]||"",
+      "Medio preferido contacto":form["Medio preferido contacto"]||"",
+      "Origen del contacto":form["Origen del contacto"]||"",
+      "Neto pretendido":parseNumber(form["Neto pretendido"]),
+      "Observaciones captación":form["Observaciones captación"]||"",
+      "Referencia interna":form["Referencia interna"]||""
+    };
+    Object.keys(fields).forEach(k=>fields[k]===undefined||fields[k]===""?delete fields[k]:null);
+    onSave(fields);
+  };
+  return <section className="page capture-page">
+    <PageHeader eyebrow="PROSPECCIÓN DE VEHÍCULOS" title="Captación" description="Registro inicial de vehículos detectados. El resultado se puede marcar como Ingresado o Rechazado."/>
+    <form className="capture-card" onSubmit={submit}>
+      <div className="capture-card-head"><span className="eyebrow">01 / REFERENCIA</span><h2>Origen de la unidad</h2><p>Guardá el enlace de la publicación y los datos identificatorios disponibles.</p></div>
       <div className="form-grid">
-      {step===0&&<><Input label="Propietario / contacto" value={form["Propietario / contacto"]} onChange={v=>update("Propietario / contacto",v)} placeholder="Nombre y apellido" required/><Input label="DNI / CUIT" value={form["DNI / CUIT"]} onChange={v=>update("DNI / CUIT",v)} placeholder="Documento del titular"/><Select label="¿Es titular registral?" value={form["¿Es titular registral?"]||"Pendiente"} onChange={v=>update("¿Es titular registral?",v)} options={["Sí","No","Pendiente"]}/><Input label="Teléfono" value={form.Teléfono} onChange={v=>update("Teléfono",v)} placeholder="+54 9 …"/><Input label="Email" value={form.Email} onChange={v=>update("Email",v)} type="email" placeholder="correo@ejemplo.com"/><Input label="Origen del contacto" value={form["Origen del contacto"]} onChange={v=>update("Origen del contacto",v)} placeholder="Instagram, referido, WhatsApp…"/><Input label="Motivo de venta" value={form["Motivo de venta"]} onChange={v=>update("Motivo de venta",v)} wide placeholder="Motivo declarado por el titular"/></>}
-      {step===1&&<><Input label="Marca" value={form.Marca} onChange={v=>update("Marca",v)} required/><Input label="Modelo" value={form.Modelo} onChange={v=>update("Modelo",v)} required/><Input label="Versión" value={form.Versión} onChange={v=>update("Versión",v)}/><Input label="Año" value={form.Año} onChange={v=>update("Año",v)} type="number"/><Input label="Dominio" value={form.Patente} onChange={v=>update("Patente",v)}/><Input label="Kilometraje" value={form.Kilometraje} onChange={v=>update("Kilometraje",v)} type="number"/><Select label="Combustible" value={form.Combustible} onChange={v=>update("Combustible",v)} options={["Nafta","Diésel","Híbrido","Eléctrico","GNC","Otro","Pendiente"]}/><Select label="Transmisión" value={form.Transmisión} onChange={v=>update("Transmisión",v)} options={["Manual","Automática","Otra","Pendiente"]}/><Input label="Tracción" value={form.Tracción} onChange={v=>update("Tracción",v)}/><Input label="Color" value={form.Color} onChange={v=>update("Color",v)}/></>}
-      {step===2&&<><Input label="Estado general declarado" value={form["Estado general declarado"]} onChange={v=>update("Estado general declarado",v)} placeholder="Declaración del titular"/><Input label="Pendientes de inspección" value={form["Pendientes de inspección"]} onChange={v=>update("Pendientes de inspección",v)} wide placeholder="Revisión mecánica, carrocería, interior…"/><Input label="Notas de inspección" value={form["Notas de inspección"]} onChange={v=>update("Notas de inspección",v)} wide placeholder="Observaciones iniciales, sin diagnóstico no realizado…"/></>}
-      {step===3&&<><Select label="Documentación del titular" value={form["Documentación del titular"]} onChange={v=>update("Documentación del titular",v)} options={["Pendiente","Parcial","Recibida"]}/><Select label="Cédula / título" value={form["Cédula / título"]} onChange={v=>update("Cédula / título",v)} options={["Pendiente","Parcial","Recibido"]}/><Select label="Situación registral" value={form["Situación registral"]} onChange={v=>update("Situación registral",v)} options={["A consultar","Pendiente","Verificada"]}/><Input label="Documentación pendiente" value={form["Documentación pendiente"]} onChange={v=>update("Documentación pendiente",v)} wide placeholder="Detalle de documentos a solicitar"/></>}
-      {step===4&&<><Input label="Neto pretendido (ARS)" value={form["Neto pretendido"]} onChange={v=>update("Neto pretendido",v)} type="number"/><Select label="Modalidad de honorarios" value={form["Modalidad de honorarios"]} onChange={v=>update("Modalidad de honorarios",v)} options={["Porcentaje sobre venta","Diferencia sobre neto","A definir"]}/><Input label="Resumen de evaluación" value={form["Resumen de evaluación"]} onChange={v=>update("Resumen de evaluación",v)} wide placeholder="Pendiente de inspección y análisis de mercado…"/><Input label="Notas internas" value={form["Notas internas"]} onChange={v=>update("Notas internas",v)} wide/></>}
-      {step===5&&<><Select label="Decisión inicial" value={form.Decision||"Continuar evaluación"} onChange={v=>update("Decision",v)} options={["Continuar evaluación","No captar"]}/><div className="decision-note wide"><ShieldCheck size={18}/><div><b>Regla de publicación</b><p>Guardar este expediente no lo publica ni le asigna un código PL definitivo. Para publicar se requiere captación aprobada y autorización expresa registrada.</p></div></div></>}
+        <Input label="Link de referencia" value={form["Link de referencia"]} onChange={v=>update("Link de referencia",v)} type="url" wide placeholder="https://…"/>
+        <Input label="Marca" value={form.Marca} onChange={v=>update("Marca",v)} required/>
+        <Input label="Modelo" value={form.Modelo} onChange={v=>update("Modelo",v)} required/>
+        <Input label="Versión" value={form.Versión} onChange={v=>update("Versión",v)}/>
+        <Input label="Año" value={form.Año} onChange={v=>update("Año",v)} type="number"/>
+        <Input label="Dominio" value={form.Patente} onChange={v=>update("Patente",v)}/>
+        <Input label="Kilometraje" value={form.Kilometraje} onChange={v=>update("Kilometraje",v)} type="number"/>
+        <Select label="Tipo" value={form.Tipo} onChange={v=>update("Tipo",v)} options={["Hatchback","Sedán","SUV","Pickup","Utilitario","Van","Otro"]}/>
+        <Select label="Combustible" value={form.Combustible} onChange={v=>update("Combustible",v)} options={["Nafta","Diésel","Híbrido","Eléctrico","GNC","Otro","Pendiente"]}/>
+        <Select label="Transmisión" value={form.Transmisión} onChange={v=>update("Transmisión",v)} options={["Manual","Automática","Otra","Pendiente"]}/>
+        <Input label="Tracción" value={form.Tracción} onChange={v=>update("Tracción",v)}/>
+        <Input label="Color" value={form.Color} onChange={v=>update("Color",v)}/>
+      </div>
+      <div className="capture-card-head"><span className="eyebrow">02 / CONTACTO</span><h2>Propietario y origen</h2></div>
+      <div className="form-grid">
+        <Input label="Nombre propietario" value={form["Nombre propietario"]} onChange={v=>update("Nombre propietario",v)}/>
+        <Input label="Teléfono propietario" value={form["Teléfono propietario"]} onChange={v=>update("Teléfono propietario",v)} type="tel"/>
+        <Input label="Email propietario" value={form["Email propietario"]} onChange={v=>update("Email propietario",v)} type="email"/>
+        <Input label="DNI / CUIT propietario" value={form["DNI / CUIT propietario"]} onChange={v=>update("DNI / CUIT propietario",v)}/>
+        <Input label="Relación con vehículo" value={form["Relación con vehículo"]} onChange={v=>update("Relación con vehículo",v)}/>
+        <Select label="Medio preferido contacto" value={form["Medio preferido contacto"]} onChange={v=>update("Medio preferido contacto",v)} options={["WhatsApp","Llamada","Email","Otro"]}/>
+        <Input label="Origen del contacto" value={form["Origen del contacto"]} onChange={v=>update("Origen del contacto",v)}/>
+        <Input label="Neto pretendido" value={form["Neto pretendido"]} onChange={v=>update("Neto pretendido",v)} type="number"/>
+        <Input label="Referencia interna" value={form["Referencia interna"]} onChange={v=>update("Referencia interna",v)}/>
+        <Input label="Observaciones captación" value={form["Observaciones captación"]} onChange={v=>update("Observaciones captación",v)} wide/>
+        <Select label="Estado de captación" value={form["Estado de captación"]} onChange={v=>update("Estado de captación",v)} options={["Ingresado","Rechazado"]}/>
       </div>
       {error&&<div className="inline-error">{error}</div>}
-      <div className="capture-actions"><div><button className="text-button" onClick={()=>{localStorage.removeItem("pitlane-capture-draft-v2");setForm({});setStep(0);}}>Descartar borrador</button><span className="autosave"><CheckCircle2 size={13}/> Borrador guardado en este dispositivo</span></div><div>{step>0&&<button className="button secondary" onClick={previous}><ArrowLeft size={15}/> Anterior</button>}{step<5?<button className="button primary" onClick={next}>Continuar <ArrowRight size={15}/></button>:<button className="button primary" disabled={saving} onClick={submit}>{saving?"Guardando…":"Crear expediente"} <Check size={15}/></button>}</div></div>
-      </div>
-      </div>
-      <aside className="capture-aside"><div className="aside-card"><span className="eyebrow">ESTADO DEL EXPEDIENTE</span><div className="aside-status"><span className="state-light amber-light"/> En evaluación</div><p>La carpeta se conserva como trabajo interno hasta completar los controles y la aprobación.</p><div className="aside-rule"/><div className="aside-fact"><b>Sin código comercial</b><small>El código PL se asigna después de la aprobación.</small></div><div className="aside-fact"><b>Sin publicación automática</b><small>La autorización debe quedar registrada expresamente.</small></div></div></aside></div>
+      <div className="capture-actions"><span className="autosave">El registro se guarda en el expediente operativo.</span><button className="button primary" disabled={saving}>{saving?"Guardando…":"Guardar captación"} <Check size={15}/></button></div>
+    </form>
   </section>;
 }
 
