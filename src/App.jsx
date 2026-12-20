@@ -418,7 +418,7 @@ function App() {
     }
     const stages=["Nuevo","Contactado","Visita","Negociación","Vendido","Perdido"];
     if(operationTab==="leads") return <section className="page">
-      <PageHeader eyebrow="GESTIÓN COMERCIAL" title="Oportunidades" description="Tablero de seguimiento comercial." action={pageAction("Nueva oportunidad",()=>setModal({type:"generic",table:"leads",fields:configs.leads.fields,title:"Nueva oportunidad"}))}/>
+      <PageHeader eyebrow="GESTIÓN COMERCIAL" title="Oportunidades" description="Tablero de seguimiento comercial." action={pageAction("Nueva oportunidad",()=>setModal({type:"generic",table:"leads",fields:configs.leads.fields,title:"Nueva oportunidad",vehicles:data.vehicles}))}/>
       <div className="table-toolbar"><div className="search-box"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar interesado, teléfono o vehículo…"/></div><span className="count-label">{rows.length} oportunidades</span></div>
       <div className="opportunity-board" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(210px,1fr))",gap:12,overflowX:"auto",paddingBottom:12,alignItems:"start"}}>
         {stages.map(stage=>{const cards=rows.filter(r=>field(r,"Estado comercial")===stage);return <section key={stage} className="opportunity-column" style={{minWidth:210,background:"var(--panel, rgba(255,255,255,.035))",border:"1px solid var(--line, rgba(255,255,255,.09))",borderRadius:14,padding:12}}>
