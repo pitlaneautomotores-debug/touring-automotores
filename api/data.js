@@ -13,7 +13,8 @@ const SOURCES = {
   history: "43ac772f-057f-8175-a452-000b84872cbd",
   ideas: "439c772f-057f-8179-a98b-000bf7646fae",
   tasks: "439c772f-057f-817b-bc90-000bbbc7866d",
-  quotes: "43cc772f-057f-812d-94b2-000bdc1db5f5"
+  quotes: "43cc772f-057f-812d-94b2-000bdc1db5f5",
+  channels: "43cc772f-057f-8109-8ca0-000b23fc9aee"
 };
 
 const MAP = {
@@ -140,6 +141,11 @@ const MAP = {
     "Precio ofrecido": ["Precio ofrecido", "number"], "Neto propietario": ["Neto propietario", "number"],
     "Honorarios Pitlane": ["Honorarios Pitlane", "number"], "Modalidad de honorarios": ["Modalidad de honorarios", "select"],
     "Estado": ["Estado", "select"], "Condiciones": ["Condiciones", "text"], "Observaciones": ["Observaciones", "text"]
+  },
+  channels: {
+    "Canal": ["Canal", "title"], "Estado": ["Estado", "select"], "Número de WhatsApp": ["Número de WhatsApp", "phone_number"],
+    "URL de WhatsApp": ["URL de WhatsApp", "url"], "URL del sitio público": ["URL del sitio público", "url"],
+    "Usuario / perfil": ["Usuario / perfil", "text"], "Instrucciones / notas": ["Instrucciones / notas", "text"], "Última revisión": ["Última revisión", "date"]
   }
 };
 
