@@ -65,6 +65,13 @@ const MAP = {
     "Fotos": ["Fotos", "files"],
     "Link de referencia": ["Link de referencia", "url"],
     "Estado de captación": ["Estado de captación", "select"],
+    "Número de chasis": ["Número de chasis", "text"],
+    "Número de motor": ["Número de motor", "text"],
+    "Ubicación actual": ["Ubicación física", "text"],
+    "Fecha de patentamiento": ["Fecha de patentamiento", "date"],
+    "Motivo de venta": ["Motivo de venta", "text"],
+    "Tipo de operación": ["Tipo de operación", "select"],
+    "Equipamiento": ["Equipamiento", "text"],
     "Nombre propietario": ["Nombre propietario", "text"],
     "DNI / CUIT propietario": ["DNI / CUIT propietario", "text"],
     "Teléfono propietario": ["Teléfono propietario", "phone_number"],
@@ -250,7 +257,8 @@ function buildProperties(table, fields) {
     const spec = map[legacyName];
     if (!spec || !spec[0] || value === undefined) continue;
     const [name, type] = spec;
-    const normalizedValue = legacyName === "Honorarios Pitlane (%)" && Number(value) > 1 ? Number(value) / 100 : value;
+    let normalizedValue = legacyName === "Honorarios Pitlane (%)" && Number(value) > 1 ? Number(value) / 100 : value;
+    if (table === "leads" && legacyName === "Estado comercial") normalizedValue = ({ "Visita": "Visitó / inspeccionó", "Vendido": "Cerrado", "Perdido": "Descartado" })[String(value)] || value;
     if (value === null || value === "") {
       if (type === "number") properties[name] = { number: null };
       else if (type === "date") properties[name] = { date: null };
@@ -273,6 +281,7 @@ function toRecord(page, table, relationNames = {}) {
     const value = readValue(properties[notionName], type);
     fields[legacyName] = value;
   }
+  if (table === "leads") fields["Estado comercial"] = ({ "Visitó / inspeccionó": "Visita", "Cerrado": "Vendido", "Descartado": "Perdido" })[fields["Estado comercial"]] || fields["Estado comercial"];
   if (table === "vehicles") {
     const ownerIds = fields.Cliente || [];
     const owner = ownerIds.length ? relationNames[ownerIds[0]] : null;
